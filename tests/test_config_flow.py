@@ -216,12 +216,16 @@ async def _options(
     entry: MockConfigEntry,
     model: str,
     settings: dict | None = None,
+    stt_model: str | None = None,
 ):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"
-    assert _fields(result) == {"model"}
+    assert _fields(result) == {"model", "stt_model"}
+    models = {"model": model}
+    if stt_model is not None:
+        models["stt_model"] = stt_model
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"model": model}
+        result["flow_id"], models
     )
     assert result["step_id"] == "settings"
     if settings is None:
@@ -318,6 +322,57 @@ async def test_manual_off_on_supported_model_is_kept(
     await _set_options(hass, entry, model="mistral-small-latest", web_search=False)
     result = await _options(hass, entry, "mistral-large-latest")
     assert _default(result, "web_search") is False
+
+
+MINI_STT = "voxtral-mini-transcribe-3-0"
+SMALL_STT = "voxtral-small-transcribe-3-0"
+
+
+async def test_stt_model_defaults_to_mini(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _default(result, "stt_model") == MINI_STT
+
+
+async def test_stt_model_default_follows_saved_option(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    await _set_options(hass, setup_integration, stt_model=SMALL_STT)
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _default(result, "stt_model") == SMALL_STT
+
+
+async def test_stt_model_is_saved_with_the_chat_model(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    result = await _options(hass, entry, "ministral-14b-latest", {}, SMALL_STT)
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["stt_model"] == SMALL_STT
+    assert entry.options["model"] == "ministral-14b-latest"
+
+
+async def test_stt_model_untouched_keeps_the_saved_one(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    await _set_options(hass, entry, stt_model=SMALL_STT)
+    await _options(hass, entry, "ministral-8b-latest", {})
+    await hass.async_block_till_done()
+    assert entry.options["stt_model"] == SMALL_STT
+
+
+async def test_unknown_stt_model_is_refused(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {"model": "ministral-8b-latest", "stt_model": "voxtral-mini-2602"},
+        )
 
 
 async def test_reconfigure_reloads_once(

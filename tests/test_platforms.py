@@ -117,6 +117,61 @@ async def test_stt_transcribes(
         assert audio_file.readframes(160) == bytes(320)
 
 
+async def _transcribe(hass: HomeAssistant) -> stt.SpeechResult:
+    """Send 10 ms of Dutch silence through the STT entity."""
+    engine = stt.async_get_speech_to_text_engine(
+        hass, hass.states.async_entity_ids("stt")[0]
+    )
+    assert engine is not None
+    meta = stt.SpeechMetadata(
+        language="nl",
+        format=stt.AudioFormats.WAV,
+        codec=stt.AudioCodecs.PCM,
+        bit_rate=stt.AudioBitRates.BITRATE_16,
+        sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
+        channel=stt.AudioChannels.CHANNEL_MONO,
+    )
+
+    async def audio():
+        yield bytes(320)
+
+    return await engine.async_process_audio_stream(meta, audio())
+
+
+async def test_stt_sends_the_chosen_model(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    hass.config_entries.async_update_entry(
+        setup_integration, options={"stt_model": "voxtral-small-transcribe-3-0"}
+    )
+    await hass.async_block_till_done()
+    aioclient_mock.post(
+        f"{BASE}/audio/transcriptions", text=load_fixture("transcription.json")
+    )
+    result = await _transcribe(hass)
+    assert result.result is stt.SpeechResultState.SUCCESS
+    form = aioclient_mock.mock_calls[-1][2]
+    fields = {options["name"]: value for options, _, value in form._fields}
+    assert fields["model"] == "voxtral-small-transcribe-3-0"
+
+
+async def test_stt_error_log_names_the_model(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A model the account or region does not offer fails with its name logged."""
+    aioclient_mock.post(
+        f"{BASE}/audio/transcriptions", status=400, text='{"message": "Invalid model"}'
+    )
+    result = await _transcribe(hass)
+    assert result.result is stt.SpeechResultState.ERROR
+    assert "(model=voxtral-mini-transcribe-3-0)" in caplog.text
+
+
 def _sequence(*bodies: str):
     """side_effect for aioclient_mock: return *bodies* one per request."""
     queue = list(bodies)

@@ -84,7 +84,7 @@ class SttRetryTests(unittest.IsolatedAsyncioTestCase):
         async def audio():
             yield b"\x00\x00" * 160
 
-        entry = SimpleNamespace(entry_id="entry1")
+        entry = SimpleNamespace(entry_id="entry1", options={})
         attach_runtime(entry, SimpleNamespace(request=request))
         entity = with_hass(stt_module.MistralSTTEntity(entry), SimpleNamespace(data={}))
         metadata = SimpleNamespace(language="nl", sample_rate=16000, channel=1, bit_rate=16)
@@ -104,7 +104,7 @@ class SttRetryTests(unittest.IsolatedAsyncioTestCase):
         async def audio():
             yield b"\x00\x00" * 160
 
-        entry = SimpleNamespace(entry_id="entry1")
+        entry = SimpleNamespace(entry_id="entry1", options={})
         attach_runtime(
             entry, SimpleNamespace(request=lambda *a, **k: _Response(200, {"text": None}))
         )
