@@ -23,6 +23,7 @@ from .const import (
     CONF_MAX_TOKENS,
     CONF_MODEL,
     CONF_PROMPT,
+    CONF_STT_MODEL,
     CONF_TEMPERATURE,
     CONF_TTS_GAIN_DB,
     CONF_TTS_MODE,
@@ -33,6 +34,7 @@ from .const import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
     DEFAULT_PROMPT,
+    DEFAULT_STT_MODEL,
     DEFAULT_TEMPERATURE,
     DEFAULT_TTS_GAIN_DB,
     DEFAULT_TTS_MODE,
@@ -40,6 +42,7 @@ from .const import (
     DEFAULT_WEB_SEARCH_MODE,
     DEFAULT_WEB_SEARCH_TRIGGER,
     DOMAIN,
+    STT_MODELS,
     TTS_GAIN_DB_MAX,
     TTS_MODES,
     WEB_SEARCH_MODES,
@@ -204,7 +207,7 @@ class MistralConversationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class MistralOptionsFlow(config_entries.OptionsFlow):
-    """Options in two steps: the model first, then the settings for it (MA-30).
+    """Options in two steps: the models first, then the settings (MA-30).
 
     Home Assistant cannot show or hide a field while the form is open, so the
     web search fields are only offered in step 2, and only for a model that
@@ -213,13 +216,15 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
 
     def __init__(self) -> None:
         self._model: str = DEFAULT_MODEL
+        self._stt_model: str = DEFAULT_STT_MODEL
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Step 1: the model."""
+        """Step 1: the chat model and the speech-to-text model."""
         if user_input is not None:
             self._model = user_input[CONF_MODEL]
+            self._stt_model = user_input[CONF_STT_MODEL]
             return await self.async_step_settings()
 
         opts = self.config_entry.options
@@ -235,6 +240,16 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
                             options=CHAT_MODELS,
                             mode=selector.SelectSelectorMode.DROPDOWN,
                             translation_key="model",
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_STT_MODEL,
+                        default=opts.get(CONF_STT_MODEL, DEFAULT_STT_MODEL),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=STT_MODELS,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                            translation_key="stt_model",
                         )
                     ),
                 }
@@ -253,7 +268,11 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
             # Clean up empty LLM API selection
             if not user_input.get(CONF_LLM_HASS_API):
                 user_input.pop(CONF_LLM_HASS_API, None)
-            data = {**user_input, CONF_MODEL: self._model}
+            data = {
+                **user_input,
+                CONF_MODEL: self._model,
+                CONF_STT_MODEL: self._stt_model,
+            }
             if not capable:
                 # Saved as off. Mode and trigger phrases keep their values, so
                 # they come back when a supporting model is chosen again.

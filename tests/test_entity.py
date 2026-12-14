@@ -59,6 +59,21 @@ async def test_conversation_device_model_follows_options(
     assert models[f"{entry.entry_id}_tts"] == "voxtral-mini-tts-3-0"
 
 
+async def test_stt_device_model_follows_options(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    hass.config_entries.async_update_entry(
+        entry, options={"stt_model": "voxtral-small-transcribe-3-0"}
+    )
+    await hass.async_block_till_done()
+    models = {
+        next(iter(d.identifiers))[1]: d.model
+        for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    }
+    assert models[f"{entry.entry_id}_stt"] == "voxtral-small-transcribe-3-0"
+
+
 EXPECTED_ENTITY_IDS = {
     "ai_task.mistral_ai_conversation",
     "button.mistral_ai_tts_refresh_voices",

@@ -25,7 +25,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import MistralConfigEntry
 from .api import describe_error, read_json
 from .const import (
-    STT_MODEL,
+    CONF_STT_MODEL,
+    DEFAULT_STT_MODEL,
 )
 from .entity import STT_DEVICE, MistralEntity
 
@@ -81,6 +82,9 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
     def __init__(self, entry: MistralConfigEntry) -> None:
         super().__init__(entry, "stt")
 
+    def _device_model(self) -> str:
+        return self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+
     @property
     def supported_languages(self) -> list[str]:
         """Expose supported languages so HA can show the language picker."""
@@ -127,14 +131,16 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
 
         # Language is set in the Voice Assistants dialog; empty = auto-detect
         lang_code = (metadata.language or "").strip()
+        model = self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
 
         _LOGGER.debug(
-            "STT: %d bytes PCM — rate=%s channels=%s bits=%s lang=%s",
+            "STT: %d bytes PCM — rate=%s channels=%s bits=%s lang=%s model=%s",
             len(pcm_data),
             metadata.sample_rate,
             metadata.channel,
             metadata.bit_rate,
             lang_code or "auto",
+            model,
         )
 
         # HA always delivers raw PCM frames — always wrap in a proper WAV container
@@ -154,14 +160,14 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
                 filename="audio.wav",
                 content_type="application/octet-stream",
             )
-            form.add_field("model", STT_MODEL)
+            form.add_field("model", model)
             if lang_code:
                 form.add_field("language", lang_code)
             return form
 
         try:
             # Multipart: the client sends only the Authorization header.
-            async with self._client.transcribe(build_form) as resp:
+            async with self._client.transcribe(build_form, model=model) as resp:
                 result = await read_json(resp)
 
         except HomeAssistantError as err:

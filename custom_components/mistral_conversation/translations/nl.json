@@ -48,12 +48,14 @@
     "step": {
       "init": {
         "title": "Mistral AI Conversation instellingen",
-        "description": "Kies eerst het model. De volgende stap toont de instellingen voor dat model; zoeken op het web is alleen beschikbaar bij modellen die dat ondersteunen (Mistral Small, Medium en Large).",
+        "description": "Kies eerst de modellen. De volgende stap toont de instellingen voor het AI-model; zoeken op het web is alleen beschikbaar bij modellen die dat ondersteunen (Mistral Small, Medium en Large).",
         "data": {
-          "model": "AI-model"
+          "model": "AI-model",
+          "stt_model": "Spraak-naar-tekstmodel"
         },
         "data_description": {
-          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder."
+          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder.",
+          "stt_model": "Welk Voxtral-model spraak omzet in tekst wanneer Mistral AI STT in een spraakassistent wordt gebruikt. Voxtral Mini Transcribe 3 is snel en goedkoop. Voxtral Small Transcribe 3 is nauwkeuriger, iets duurder en bij Mistral nog een preview-model."
         }
       },
       "settings": {
@@ -104,6 +106,12 @@
         "mistral-small-latest": "Mistral Small — balans snelheid/kwaliteit (gratis tier)",
         "mistral-medium-latest": "Mistral Medium — nodig voor websearch; ⚠️ betaalde tier, vaak rate-limited op gratis API-keys",
         "mistral-large-latest": "Mistral Large — meest capabel; ⚠️ betaalde tier, vaak rate-limited op gratis API-keys"
+      }
+    },
+    "stt_model": {
+      "options": {
+        "voxtral-mini-transcribe-3-0": "Voxtral Mini Transcribe 3 — snel en goedkoop (aanbevolen)",
+        "voxtral-small-transcribe-3-0": "Voxtral Small Transcribe 3 — nauwkeurigst, iets duurder (preview)"
       }
     },
     "api_region": {

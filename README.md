@@ -216,6 +216,7 @@ Click the integration → **Configure** to change settings.
 | Option | Default | Description |
 |---|---|---|
 | **AI model** | `ministral-8b-latest` | Which Mistral model to use |
+| **Speech-to-text model** | `voxtral-mini-transcribe-3-0` | Which Voxtral model transcribes speech — see [Choosing the STT model](#choosing-the-stt-model) |
 | **System prompt** | See below | Jinja2 template with AI instructions |
 | **Temperature** | `0.7` | Creativity: 0.0 = deterministic, 1.0 = creative |
 | **Max tokens** | `1024` | Maximum response length |
@@ -380,10 +381,24 @@ A `stt.mistral_ai_stt_voxtral` entity is registered automatically.
 
 | Property | Value |
 |---|---|
-| Model | Voxtral Mini Transcribe 3 (`voxtral-mini-transcribe-3-0`) |
+| Model | Voxtral Mini Transcribe 3 (`voxtral-mini-transcribe-3-0`, default) or Voxtral Small Transcribe 3 (`voxtral-small-transcribe-3-0`) |
 | Supported format | WAV (16-bit, 16 kHz, mono PCM) |
 | Languages offered in HA | Arabic, Chinese, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Portuguese, Russian, Spanish (auto-detect when none is chosen) |
 | Pricing | See [Mistral's current pricing](https://docs.mistral.ai/inference/pricing) |
+
+### Choosing the STT model
+
+Choose the model under **Settings → Devices & Services → Mistral AI Conversation → Configure → Speech-to-text model** (first step, next to the AI model):
+
+| Model | Best for |
+|---|---|
+| Voxtral Mini Transcribe 3 ⭐ (`voxtral-mini-transcribe-3-0`) | Default. Fast and cheap; works well for most voice commands |
+| Voxtral Small Transcribe 3 (`voxtral-small-transcribe-3-0`) | Most accurate, slightly pricier. A preview model at Mistral; try it when names or words are often misheard |
+
+The **Mistral AI STT** device shows the model in use. If speech recognition fails
+after switching, check the log (it names the model) and switch back to Mini.
+Text-to-speech has no model choice: Voxtral TTS 3 is Mistral's only speech
+generation model.
 
 ### Setting STT language
 
@@ -473,7 +488,7 @@ A playground that works in Studio and normal values on the Limits page do not pr
 **Q: STT or TTS fails after upgrading to Voxtral 3.**
 A: Check the Home Assistant log for the HTTP status and the request URL (for
 speech generation it also names the voice), and confirm that your Mistral API key
-has access to `voxtral-mini-transcribe-3-0`
+has access to the chosen speech-to-text model (`voxtral-mini-transcribe-3-0` by default)
 and `voxtral-mini-tts-3-0`. The integration does not automatically fall back to
 Voxtral 2. If voice loading failed, press **Refresh voices** after resolving the
 connection or account access issue.

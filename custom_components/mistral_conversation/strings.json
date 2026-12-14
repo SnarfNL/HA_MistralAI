@@ -48,12 +48,14 @@
     "step": {
       "init": {
         "title": "Mistral AI Conversation settings",
-        "description": "Choose the model first. The next step shows the settings for that model; web search is only offered for models that support it (Mistral Small, Medium and Large).",
+        "description": "Choose the models first. The next step shows the settings for the AI model; web search is only offered for models that support it (Mistral Small, Medium and Large).",
         "data": {
-          "model": "AI model"
+          "model": "AI model",
+          "stt_model": "Speech-to-text model"
         },
         "data_description": {
-          "model": "Which Mistral model to use. Ministral-8b is recommended for home automation commands: fast, cost-effective and great at instruction-following. Ministral-14b is new (Dec 2025) and the strongest of the small edge models. Note: on a free/Experiment-tier API key, the pricier models (Medium, Large) are the ones most likely to be rate-limited or rejected — see the note next to each model below."
+          "model": "Which Mistral model to use. Ministral-8b is recommended for home automation commands: fast, cost-effective and great at instruction-following. Ministral-14b is new (Dec 2025) and the strongest of the small edge models. Note: on a free/Experiment-tier API key, the pricier models (Medium, Large) are the ones most likely to be rate-limited or rejected — see the note next to each model below.",
+          "stt_model": "Which Voxtral model turns speech into text when Mistral AI STT is used in a voice assistant. Voxtral Mini Transcribe 3 is fast and cheap. Voxtral Small Transcribe 3 is more accurate, costs a little more and is still a preview model at Mistral."
         }
       },
       "settings": {
@@ -104,6 +106,12 @@
         "mistral-small-latest": "Mistral Small — balanced speed & quality (free-tier friendly)",
         "mistral-medium-latest": "Mistral Medium — needed for web search; ⚠️ paid tier, often rate-limited on free API keys",
         "mistral-large-latest": "Mistral Large — most capable; ⚠️ paid tier, often rate-limited on free API keys"
+      }
+    },
+    "stt_model": {
+      "options": {
+        "voxtral-mini-transcribe-3-0": "Voxtral Mini Transcribe 3 — fast and cheap (recommended)",
+        "voxtral-small-transcribe-3-0": "Voxtral Small Transcribe 3 — most accurate, slightly pricier (preview)"
       }
     },
     "api_region": {
