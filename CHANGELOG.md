@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Added:** a *Speech-to-text model* choice in the first options step, next to the AI model: Voxtral Mini Transcribe 3 (`voxtral-mini-transcribe-3-0`, the default; existing setups keep it) or Voxtral Small Transcribe 3 (`voxtral-small-transcribe-3-0`, more accurate, slightly pricier, a preview model at Mistral). The Mistral AI STT device shows the chosen model, and a failed transcription names it in the log. Text-to-speech has no model choice: Voxtral TTS 3 (`voxtral-mini-tts-3-0`) is Mistral's only speech generation model. Closes #86.
 - **Docs:** the README model table no longer has a *Free tier* column: the free API tier no longer exists.
 - **Docs:** the README now opens with a notice that Mistral's Free plan has no API access since November 2026. On that plan every request fails with HTTP 429 (code 1300), which the integration reports as *"temporarily overloaded"*. A new section, *Mistral account and billing*, gives the steps: credits, pay-as-you-go, a key test, and *Reconfigure*. It also explains why the Limits page and the Studio playground look fine anyway.
 - **Fixed:** since November 2026 Mistral's Free plan has no API access: every request fails with HTTP 429 (code 1300), which the integration reported only as "temporarily overloaded" and, for speech, "Check the voice ID". Closes #100.

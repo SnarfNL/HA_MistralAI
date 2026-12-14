@@ -6,6 +6,7 @@ DOMAIN = "mistral_conversation"
 # Config keys
 # ---------------------------------------------------------------------------
 CONF_MODEL = "model"
+CONF_STT_MODEL = "stt_model"
 CONF_PROMPT = "prompt"
 CONF_MAX_TOKENS = "max_tokens"
 CONF_TEMPERATURE = "temperature"
@@ -132,7 +133,13 @@ def supports_web_search(model: str, region: str | None = None) -> bool:
 # STT
 # ---------------------------------------------------------------------------
 # Explicit Voxtral 3 IDs: older aliases can still resolve to Voxtral 2.
-STT_MODEL = "voxtral-mini-transcribe-3-0"
+DEFAULT_STT_MODEL = "voxtral-mini-transcribe-3-0"
+# Models that take a whole recording on /v1/audio/transcriptions. The realtime
+# model needs a WebSocket session and is not offered here (MA-24).
+STT_MODELS = [
+    "voxtral-mini-transcribe-3-0",  # Fast and cheap; supports every offline feature
+    "voxtral-small-transcribe-3-0",  # Most accurate; Public Preview, slightly pricier
+]
 
 # ---------------------------------------------------------------------------
 # TTS
