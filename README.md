@@ -226,15 +226,17 @@ Click the integration → **Configure** to change settings.
 | **TTS mode** | `Streaming` | `Streaming` (SSE WAV with sentence-level pipelining) or `Batch` (single MP3 request) |
 ### Available models
 
-Verified against Mistral's model lineup, September 2026. All entries use Mistral's `-latest` aliases, which track the current model automatically as Mistral ships new versions (e.g. `mistral-large-latest` now serves Mistral Large 3).
+Verified against Mistral's model lineup, September 2026 (Mistral 5 added December 2026). Entries use Mistral's `-latest` aliases, which track the current model automatically as Mistral ships new versions (e.g. `mistral-large-latest` now serves Mistral Large 3); the Mistral 5 entries use their plain IDs, which track the 5.x line — the dated `mistral-5-0-*` aliases are the pinned ones.
 
 | Model | Speed | Cost | Best for |
 |---|---|---|---|
 | `ministral-8b-latest` ⭐ | ★★★★★ | $ | Home automation commands — fast, accurate, cheap |
 | `ministral-3b-latest` | ★★★★★ | $ | Ultra-simple commands, lowest latency |
 | `ministral-14b-latest` 🆕 | ★★★★ | $ | New (Dec 2025). Strongest of the small edge models |
+| `mistral-5-nano` 🆕 | ★★★★★ | $ | New (Dec 2026). Mistral 5 Nano — 95B/6.7B-active MoE, fast and cheap, 1M context |
 | `mistral-small-latest` | ★★★★ | $$ | Balanced: quality and speed |
-| `mistral-medium-latest` | ★★★ | $$$ | Required for web search; heavier and pricier |
+| `mistral-5-flash` 🆕 | ★★★★ | $$ | New (Dec 2026). Mistral 5 Flash — 422B/24B-active MoE, frontier reasoning, agentic |
+| `mistral-medium-latest` | ★★★ | $$$ | Web search capable; heavier and pricier |
 | `mistral-large-latest` | ★★★ | $$$$ | Complex reasoning, long conversations; heavier and pricier |
 
 > **Recommendation:** Start with `ministral-8b-latest`. It has excellent instruction-following, handles structured JSON output reliably (needed for device control), and costs a fraction of larger models.
@@ -276,8 +278,8 @@ There is no option for this: Home Assistant core decides. When a reply ends in a
 Web search is only available through Mistral's **Conversations API**, which is a separate,
 slower endpoint than the regular chat completions call and **cannot carry Home
 Assistant tools**. A turn answered by the Conversations API therefore cannot control
-your devices. Requires a model that supports Mistral's built-in web search (`mistral-small-latest`,
-`mistral-medium-latest` or `mistral-large-latest`).
+your devices. Requires a model that supports Mistral's built-in web search (`mistral-5-nano`, `mistral-5-flash`,
+`mistral-small-latest`, `mistral-medium-latest` or `mistral-large-latest`).
 
 **Web search routing** controls when that endpoint is used:
 
