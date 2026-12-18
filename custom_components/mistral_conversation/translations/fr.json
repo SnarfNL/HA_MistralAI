@@ -74,7 +74,7 @@
           "llm_hass_api": "Sélectionnez quelles APIs Home Assistant l'IA peut utiliser pour contrôler vos périphériques. 'Assist' présente les mêmes entités que l'assistant vocal inclus dans HA.",
           "temperature": "0 = déterministe, 1 = créatif. Plage de Mistral : 0.0–1.0.",
           "max_tokens": "Longueur maximum de la réponse de l'IA en tokens.",
-          "web_search": "Quand activé, l'IA peut chercher sur internet pour des informations à jour. Utilise l'API Agents de Mistral (beta). Requiert un modèle qui prend en charge les agents (mistral-medium-latest ou mistral-large-latest).",
+          "web_search": "Quand activé, l'IA peut chercher sur internet pour des informations à jour. Utilise l'API Agents de Mistral (beta). Requiert un modèle qui prend en charge les agents (mistral-5-nano, mistral-5-flash, mistral-small-latest, mistral-medium-latest ou mistral-large-latest).",
           "web_search_mode": "« Laisser le modèle décider » (recommandé) : l'IA ne recherche que lorsqu'elle en a besoin et peut toujours contrôler vos appareils dans le même tour. « Toujours rechercher » : chaque requête passe par l'API Agents — plus lent, et le contrôle des appareils ne fonctionne pas dans ce cas.",
           "web_search_trigger": "Facultatif. Phrases séparées par des virgules, par exemple « recherche, cherche en ligne, google ». Si renseigné, cela prime sur le mode de routage : seules les commandes commençant par l'une de ces phrases lancent une recherche web (la phrase est retirée de la requête) ; toutes les autres ne recherchent jamais. Laissez vide pour laisser le mode de routage décider.",
           "tts_mode": "Streaming : faible latence avec WAV en SSE et pipelining par phrase. Batch : une seule requête mp3, latence plus élevée mais réponses plus petites bien mises en cache. Le service tts.speak utilise toujours le mode batch.",
@@ -101,8 +101,10 @@
         "ministral-3b-latest": "Ministral 3B — le plus rapide et le moins cher (niveau gratuit)",
         "ministral-8b-latest": "Ministral 8B — recommandé pour la domotique (niveau gratuit)",
         "ministral-14b-latest": "Ministral 14B — nouveau, le petit modèle le plus performant (niveau gratuit)",
+        "mistral-5-nano": "Mistral 5 Nano — MoE rapide et économe (6,7 B actifs), contexte 1M, recherche web possible",
         "mistral-small-latest": "Mistral Small — équilibre vitesse/qualité (niveau gratuit)",
-        "mistral-medium-latest": "Mistral Medium — requis pour la recherche web ; ⚠️ niveau payant, souvent limité en débit avec une clé gratuite",
+        "mistral-5-flash": "Mistral 5 Flash — MoE à raisonnement de pointe (24 B actifs), agentique, recherche web possible",
+        "mistral-medium-latest": "Mistral Medium — recherche web possible ; ⚠️ niveau payant, souvent limité en débit avec une clé gratuite",
         "mistral-large-latest": "Mistral Large — le plus performant ; ⚠️ niveau payant, souvent limité en débit avec une clé gratuite"
       }
     },

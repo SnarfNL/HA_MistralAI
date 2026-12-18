@@ -6,6 +6,10 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Added:** the Mistral 5 models, released 2026-12-17, are now selectable in the model picker: `mistral-5-nano` (95B/6.7B-active MoE, built for latency- and cost-sensitive workloads) and `mistral-5-flash` (422B/24B-active MoE, agentic and coding). Both support function calling and the Conversations API, so web search works with them. Capabilities verified against docs.mistral.ai on 2026-12-18. Refs #65 (a dynamic model list would make entries like this one unnecessary).
+- **Changed:** when a retired `mistral-*` model has no available `-latest` alias of the same name,
+  the repair suggestion now proposes `mistral-5-nano` first (it precedes `mistral-small-latest` in
+  the model list) instead of `mistral-small-latest`.
 - **Docs:** the README model table no longer has a *Free tier* column: the free API tier no longer exists.
 - **Docs:** the README now opens with a notice that Mistral's Free plan has no API access since November 2026. On that plan every request fails with HTTP 429 (code 1300), which the integration reports as *"temporarily overloaded"*. A new section, *Mistral account and billing*, gives the steps: credits, pay-as-you-go, a key test, and *Reconfigure*. It also explains why the Limits page and the Studio playground look fine anyway.
 - **Fixed:** since November 2026 Mistral's Free plan has no API access: every request fails with HTTP 429 (code 1300), which the integration reported only as "temporarily overloaded" and, for speech, "Check the voice ID". Closes #100.
