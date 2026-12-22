@@ -79,7 +79,8 @@ DEFAULT_PROMPT = (
 # Available chat models
 # Ordered by suitability for home automation (fast + instruction-following first)
 #
-# Status verified against Mistral's model lifecycle docs, September 2026:
+# Status verified against Mistral's model lifecycle docs, September 2026
+# (Mistral 5 added December 2026):
 #   - "-latest" aliases always resolve to Mistral's current model for that
 #     name, so they track new releases automatically (e.g. mistral-large-latest
 #     now serves Mistral Large 3, ministral-8b-latest now serves the Ministral 3
@@ -98,13 +99,18 @@ DEFAULT_PROMPT = (
 #     practice the pricier models (Medium, Large) are the ones most likely
 #     to hit those limits on a free-tier key — see the model dropdown in the
 #     options dialog for a per-model note.
+#   - "mistral-5-nano" / "mistral-5-flash" (Mistral 5, 2026-12-17, public
+#     preview) added 2026-12-18 — function-calling and agents-conversations
+#     per docs.mistral.ai; plain IDs track 5.x, mistral-5-0-* is the pinned alias.
 # ---------------------------------------------------------------------------
 CHAT_MODELS = [
     "ministral-8b-latest",  # Best for HA: fast, great instruction following, low cost
     "ministral-3b-latest",  # Ultra-fast, lightweight, simple commands
     "ministral-14b-latest",  # New (Ministral 3, Dec 2025): strongest small/edge model
+    "mistral-5-nano",  # Mistral 5 Nano (Dec 2026): fast & cheap MoE, 1M context
     "mistral-small-latest",  # Balanced: speed + quality (Mistral Small 4)
-    "mistral-medium-latest",  # Required for web search via Conversations API; pricier — often rate-limited on free-tier keys
+    "mistral-5-flash",  # Mistral 5 Flash (Dec 2026): frontier reasoning, agentic
+    "mistral-medium-latest",  # Web search capable via Conversations API; pricier — often rate-limited on free-tier keys
     "mistral-large-latest",  # Most capable, best for complex reasoning; pricier — often rate-limited on free-tier keys
 ]
 
@@ -113,6 +119,8 @@ AGENT_CAPABLE_MODELS = [
     "mistral-small-latest",
     "mistral-medium-latest",
     "mistral-large-latest",
+    "mistral-5-nano",
+    "mistral-5-flash",
 ]
 
 
