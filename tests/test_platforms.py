@@ -9,6 +9,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.components import ai_task, conversation, stt, tts
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import intent, selector
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -73,6 +74,50 @@ async def test_tts_batch_returns_mp3(
         "voice_id": "en_paul_neutral",
         "response_format": "mp3",
     }
+
+
+async def test_tts_sends_the_chosen_model(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    hass.config_entries.async_update_entry(
+        setup_integration, options={"tts_model": "voxtral-mini-tts-3-1"}
+    )
+    await hass.async_block_till_done()
+    entity = tts.get_engine_instance(hass, hass.states.async_entity_ids("tts")[0])
+    assert entity is not None
+    aioclient_mock.post(f"{BASE}/audio/speech", text=load_fixture("tts_batch.json"))
+    await entity.async_get_tts_audio("Test.", "en", {"voice": "en_paul_neutral"})
+    assert aioclient_mock.mock_calls[-1][2]["model"] == "voxtral-mini-tts-3-1"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{BASE}/audio/speech", text=load_fixture("tts_stream.sse"))
+
+    async def message():
+        yield "Dit is de eerste zin van het antwoord."
+
+    response = await entity.async_stream_tts_audio(
+        tts.TTSAudioRequest(language="nl", options={}, message_gen=message())
+    )
+    assert b"".join([chunk async for chunk in response.data_gen]).startswith(b"RIFF")
+    assert aioclient_mock.mock_calls[-1][2]["model"] == "voxtral-mini-tts-3-1"
+
+
+async def test_tts_error_log_names_the_model(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    aioclient_mock.post(
+        f"{BASE}/audio/speech", status=400, text='{"message": "Invalid model"}'
+    )
+    entity = tts.get_engine_instance(hass, hass.states.async_entity_ids("tts")[0])
+    assert entity is not None
+    with pytest.raises(HomeAssistantError):
+        await entity.async_get_tts_audio("Test.", "en", {"voice": "en_paul_neutral"})
+    assert "(model=voxtral-mini-tts-3-0 voice=en_paul_neutral)" in caplog.text
 
 
 @pytest.mark.parametrize("language", ["nl", ""])

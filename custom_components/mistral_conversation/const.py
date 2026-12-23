@@ -7,6 +7,7 @@ DOMAIN = "mistral_conversation"
 # ---------------------------------------------------------------------------
 CONF_MODEL = "model"
 CONF_STT_MODEL = "stt_model"
+CONF_TTS_MODEL = "tts_model"
 CONF_PROMPT = "prompt"
 CONF_MAX_TOKENS = "max_tokens"
 CONF_TEMPERATURE = "temperature"
@@ -80,8 +81,11 @@ DEFAULT_PROMPT = (
 # Available chat models
 # Ordered by suitability for home automation (fast + instruction-following first)
 #
-# Status verified against Mistral's model lifecycle docs, September 2026
-# (Mistral 5 added December 2026):
+# The options dialog offers the models of the user's account (GET /v1/models,
+# see _models.py). These lists only set the order and the labels there, and
+# are the fallback when that list cannot be fetched.
+#
+# Status verified against Mistral's model lifecycle docs, December 2026:
 #   - "-latest" aliases always resolve to Mistral's current model for that
 #     name, so they track new releases automatically (e.g. mistral-large-latest
 #     now serves Mistral Large 3, ministral-8b-latest now serves the Ministral 3
@@ -103,6 +107,10 @@ DEFAULT_PROMPT = (
 #   - "mistral-5-nano" / "mistral-5-flash" (Mistral 5, 2026-12-17, public
 #     preview) added 2026-12-18 — function-calling and agents-conversations
 #     per docs.mistral.ai; plain IDs track 5.x, mistral-5-0-* is the pinned alias.
+#   - "mistral-medium-latest" (Mistral Medium 3.5) is deprecated since
+#     October 31, 2026 and retires on April 30, 2027; Mistral recommends
+#     Mistral Large 4 instead. It is no longer offered, but a setup that uses
+#     it keeps it (with web search) until Mistral retires it.
 # ---------------------------------------------------------------------------
 CHAT_MODELS = [
     "ministral-8b-latest",  # Best for HA: fast, great instruction following, low cost
@@ -111,8 +119,7 @@ CHAT_MODELS = [
     "mistral-5-nano",  # Mistral 5 Nano (Dec 2026): fast & cheap MoE, 1M context
     "mistral-small-latest",  # Balanced: speed + quality (Mistral Small 4)
     "mistral-5-flash",  # Mistral 5 Flash (Dec 2026): frontier reasoning, agentic
-    "mistral-medium-latest",  # Web search capable via Conversations API; pricier — often rate-limited on free-tier keys
-    "mistral-large-latest",  # Most capable, best for complex reasoning; pricier — often rate-limited on free-tier keys
+    "mistral-large-latest",  # Most capable (Mistral Large 4); pricier — often rate-limited on free-tier keys
 ]
 
 # Models that support the Agents/Conversations API (required for web search)
@@ -143,16 +150,26 @@ def supports_web_search(model: str, region: str | None = None) -> bool:
 # Explicit Voxtral 3 IDs: older aliases can still resolve to Voxtral 2.
 DEFAULT_STT_MODEL = "voxtral-mini-transcribe-3-0"
 # Models that take a whole recording on /v1/audio/transcriptions. The realtime
-# model needs a WebSocket session and is not offered here (MA-24).
+# models need a WebSocket session and are not offered here (MA-24). Voxtral 3.1
+# (December 2026, Public Preview) is offered next to 3.0; the default stays on
+# 3.0, so existing setups do not change.
 STT_MODELS = [
     "voxtral-mini-transcribe-3-0",  # Fast and cheap; supports every offline feature
     "voxtral-small-transcribe-3-0",  # Most accurate; Public Preview, slightly pricier
+    "voxtral-mini-transcribe-3-1",  # Newer Mini: 54 languages, same price
+    "voxtral-small-transcribe-3-1",  # Newer Small: most accurate, 54 languages
 ]
 
 # ---------------------------------------------------------------------------
 # TTS
 # ---------------------------------------------------------------------------
-TTS_MODEL = "voxtral-mini-tts-3-0"
+DEFAULT_TTS_MODEL = "voxtral-mini-tts-3-0"
+# Models for /v1/audio/speech. Voxtral Mini TTS 3.1 (December 2026, Public
+# Preview) adds languages and 7 preset voices; the default stays on 3.0.
+TTS_MODELS = [
+    "voxtral-mini-tts-3-0",
+    "voxtral-mini-tts-3-1",
+]
 
 # Preserve the existing TTS language choices. Voices have their own accents;
 # the account's presets and custom voices are fetched separately (see

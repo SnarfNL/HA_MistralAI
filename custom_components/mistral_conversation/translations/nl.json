@@ -48,14 +48,16 @@
     "step": {
       "init": {
         "title": "Mistral AI Conversation instellingen",
-        "description": "Kies eerst de modellen. De volgende stap toont de instellingen voor het AI-model; zoeken op het web is alleen beschikbaar bij modellen die dat ondersteunen (Mistral Small, Medium en Large).",
+        "description": "Kies eerst de modellen. De lijsten tonen de modellen van je Mistral-account (en regio), dus nieuwe Mistral-modellen verschijnen hier zonder update. De volgende stap toont de instellingen voor het AI-model; zoeken op het web is alleen beschikbaar bij modellen die dat ondersteunen (Mistral Small, Large en Mistral 5).",
         "data": {
           "model": "AI-model",
-          "stt_model": "Spraak-naar-tekstmodel"
+          "stt_model": "Spraak-naar-tekstmodel",
+          "tts_model": "Tekst-naar-spraakmodel"
         },
         "data_description": {
-          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder.",
-          "stt_model": "Welk Voxtral-model spraak omzet in tekst wanneer Mistral AI STT in een spraakassistent wordt gebruikt. Voxtral Mini Transcribe 3 is snel en goedkoop. Voxtral Small Transcribe 3 is nauwkeuriger, iets duurder en bij Mistral nog een preview-model."
+          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder. De lijst toont de chatmodellen van je Mistral-account die Home Assistant kunnen bedienen (tools); modellen zonder beschrijving staan er met hun Mistral-ID. Mistral 5 Nano en Flash zijn nieuw (dec. 2026) en bij Mistral nog een preview.",
+          "stt_model": "Welk Voxtral-model spraak omzet in tekst wanneer Mistral AI STT in een spraakassistent wordt gebruikt. Voxtral Mini Transcribe 3 is snel en goedkoop. Voxtral Small Transcribe 3 is nauwkeuriger en iets duurder. Voxtral 3.1 (december 2026) is de nieuwere generatie, met 54 talen. Mistral noemt alle Voxtral 3-modellen nog een preview.",
+          "tts_model": "Welk Voxtral-model de antwoorden uitspreekt. Voxtral Mini TTS 3 is de standaard. Voxtral Mini TTS 3.1 (december 2026, preview) spreekt 39 talen en heeft 7 extra standaardstemmen. Werkt een stem niet meer na het wisselen, kies dan een andere stem of wissel terug. Het apparaat Mistral AI TTS toont het gebruikte model."
         }
       },
       "settings": {
@@ -76,7 +78,7 @@
           "llm_hass_api": "Selecteer welke Home Assistant API de AI mag gebruiken om apparaten te bedienen. 'Assist' stelt dezelfde entiteiten beschikbaar als de ingebouwde spraakassistent.",
           "temperature": "0 = deterministisch, 1 = creatief. Mistral bereik: 0.0–1.0.",
           "max_tokens": "Maximale lengte van het AI-antwoord in tokens.",
-          "web_search": "Als ingeschakeld kan de AI het web doorzoeken voor actuele informatie. Gebruikt Mistral's Conversations API (beta). Vereist een model dat agents ondersteunt (mistral-5-nano, mistral-5-flash, mistral-small-latest, mistral-medium-latest of mistral-large-latest).",
+          "web_search": "Als ingeschakeld kan de AI het web doorzoeken voor actuele informatie. Gebruikt Mistral's Conversations API (beta). Vereist een model dat agents ondersteunt (mistral-5-nano, mistral-5-flash, mistral-small-latest of mistral-large-latest; mistral-medium-latest tot Mistral het uitfaseert).",
           "web_search_mode": "'Laat het model beslissen' (aanbevolen): de AI zoekt alleen wanneer dat nodig is en kan in dezelfde opdracht nog steeds je apparaten bedienen. 'Altijd zoeken': elke opdracht gaat via de Conversations API — langzamer, en apparaatbesturing werkt dan niet.",
           "web_search_trigger": "Optioneel. Door komma's gescheiden zinnen, bijvoorbeeld 'zoek op, zoek online, google'. Als dit is ingevuld, gaat dit vóór de routering: alleen opdrachten die met zo'n zin beginnen zoeken op het web (de zin zelf wordt uit de zoekopdracht gehaald), alle andere opdrachten zoeken nooit. Laat leeg om de routering te laten beslissen.",
           "tts_mode": "Streaming: lage latentie via SSE WAV met pipelining per zin. Batch: één enkele mp3-aanvraag, hogere latentie maar kleinere antwoorden cachen goed. De tts.speak service gebruikt altijd batch.",
@@ -106,14 +108,22 @@
         "mistral-5-nano": "Mistral 5 Nano — snelle & goedkope MoE (6,7B actief), 1M context, websearch mogelijk",
         "mistral-small-latest": "Mistral Small — balans snelheid/kwaliteit (gratis tier)",
         "mistral-5-flash": "Mistral 5 Flash — frontier-redenering MoE (24B actief), agentisch, websearch mogelijk",
-        "mistral-medium-latest": "Mistral Medium — websearch mogelijk; ⚠️ betaalde tier, vaak rate-limited op gratis API-keys",
+        "mistral-medium-latest": "Mistral Medium — ⚠️ door Mistral uitgefaseerd, verdwijnt op 30 april 2027; kies Mistral Large",
         "mistral-large-latest": "Mistral Large — meest capabel; ⚠️ betaalde tier, vaak rate-limited op gratis API-keys"
       }
     },
     "stt_model": {
       "options": {
         "voxtral-mini-transcribe-3-0": "Voxtral Mini Transcribe 3 — snel en goedkoop (aanbevolen)",
-        "voxtral-small-transcribe-3-0": "Voxtral Small Transcribe 3 — nauwkeurigst, iets duurder (preview)"
+        "voxtral-small-transcribe-3-0": "Voxtral Small Transcribe 3 — nauwkeurigst, iets duurder (preview)",
+        "voxtral-mini-transcribe-3-1": "Voxtral Mini Transcribe 3.1 — nieuwer, snel en goedkoop, 54 talen (preview)",
+        "voxtral-small-transcribe-3-1": "Voxtral Small Transcribe 3.1 — nieuwer, nauwkeurigst, 54 talen (preview)"
+      }
+    },
+    "tts_model": {
+      "options": {
+        "voxtral-mini-tts-3-0": "Voxtral Mini TTS 3 (aanbevolen)",
+        "voxtral-mini-tts-3-1": "Voxtral Mini TTS 3.1 — nieuwer, 39 talen, 43 standaardstemmen (preview)"
       }
     },
     "api_region": {

@@ -217,13 +217,16 @@ async def _options(
     model: str,
     settings: dict | None = None,
     stt_model: str | None = None,
+    tts_model: str | None = None,
 ):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"
-    assert _fields(result) == {"model", "stt_model"}
+    assert _fields(result) == {"model", "stt_model", "tts_model"}
     models = {"model": model}
     if stt_model is not None:
         models["stt_model"] = stt_model
+    if tts_model is not None:
+        models["tts_model"] = tts_model
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], models
     )
@@ -373,6 +376,242 @@ async def test_unknown_stt_model_is_refused(
             result["flow_id"],
             {"model": "ministral-8b-latest", "stt_model": "voxtral-mini-2602"},
         )
+
+
+# ---------------------------------------------------------------------------
+# Model dropdowns from the account's model list (GET /v1/models)
+# ---------------------------------------------------------------------------
+
+# Our models first, in CHAT_MODELS order, then the others by name. Not shown:
+# the deprecated Mistral Medium, a model without tool use, an embedding model.
+ACCOUNT_CHAT_MODELS = [
+    "ministral-8b-latest",
+    "ministral-3b-latest",
+    "ministral-14b-latest",
+    "mistral-5-nano",
+    "mistral-small-latest",
+    "mistral-5-flash",
+    "mistral-large-latest",
+    "glm-5-4",
+]
+# Not shown: the realtime model and the deprecated Voxtral 2.
+ACCOUNT_STT_MODELS = [
+    "voxtral-mini-transcribe-3-0",
+    "voxtral-small-transcribe-3-0",
+    "voxtral-mini-transcribe-3-1",
+    "voxtral-small-transcribe-3-1",
+]
+ACCOUNT_TTS_MODELS = ["voxtral-mini-tts-3-0", "voxtral-mini-tts-3-1"]
+
+
+def _mock_account_models(aioclient_mock: AiohttpClientMocker, base: str = BASE) -> None:
+    """A current account: Mistral 5, Voxtral 3 and 3.1, deprecated models."""
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{base}/models", text=load_fixture("models_account.json"))
+    aioclient_mock.get(
+        base.removesuffix("/v1") + "/v2/audio/voices", text=load_fixture("voices.json")
+    )
+
+
+def _choices(result, name: str) -> list[str]:
+    for key, value in result["data_schema"].schema.items():
+        if str(key) == name:
+            return value.config["options"]
+    raise KeyError(name)
+
+
+async def test_model_dropdowns_list_the_account_models(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Each model once, ours first; deprecated, realtime and other kinds left out."""
+    _mock_account_models(aioclient_mock)
+    aioclient_mock.mock_calls.clear()
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _choices(result, "model") == ACCOUNT_CHAT_MODELS
+    assert _choices(result, "stt_model") == ACCOUNT_STT_MODELS
+    assert _choices(result, "tts_model") == ACCOUNT_TTS_MODELS
+    assert _urls(aioclient_mock) == [f"{BASE}/models"]
+
+
+async def test_model_dropdowns_use_a_fresh_list(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """A model Mistral adds shows up without a restart, and is remembered."""
+    new = {
+        "id": "mistral-6-mini",
+        "aliases": ["mistral-6-0-mini"],
+        "capabilities": {"completion_chat": True, "function_calling": True},
+    }
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{BASE}/models", json={"data": [new]})
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _choices(result, "model") == ["mistral-6-mini", "ministral-8b-latest"]
+    assert setup_integration.runtime_data.models == [new]
+
+
+async def test_model_dropdowns_keep_the_last_list_when_mistral_fails(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    _mock_account_models(aioclient_mock)
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    hass.config_entries.options.async_abort(result["flow_id"])
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{BASE}/models", status=500)
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _choices(result, "model") == ACCOUNT_CHAT_MODELS
+    assert _choices(result, "stt_model") == ACCOUNT_STT_MODELS
+
+
+async def test_model_dropdowns_fall_back_to_the_built_in_lists(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    from custom_components.mistral_conversation.const import (
+        CHAT_MODELS,
+        STT_MODELS,
+        TTS_MODELS,
+    )
+
+    setup_integration.runtime_data.models = None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{BASE}/models", exc=TimeoutError())
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _choices(result, "model") == CHAT_MODELS
+    assert _choices(result, "stt_model") == STT_MODELS
+    assert _choices(result, "tts_model") == TTS_MODELS
+
+
+async def test_empty_model_list_falls_back_to_the_built_in_lists(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    from custom_components.mistral_conversation.const import CHAT_MODELS
+
+    setup_integration.runtime_data.models = None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{BASE}/models", json={"data": []})
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _choices(result, "model") == CHAT_MODELS
+
+
+async def test_model_dropdowns_of_an_unloaded_entry_send_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    from custom_components.mistral_conversation.const import STT_MODELS
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    assert _choices(result, "stt_model") == STT_MODELS
+    assert aioclient_mock.call_count == 0
+
+
+async def test_deprecated_current_model_stays_selectable(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Mistral Medium is deprecated: not offered, but kept for whoever uses it."""
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    await _set_options(hass, entry, model="mistral-medium-latest")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert _choices(result, "model") == [*ACCOUNT_CHAT_MODELS, "mistral-medium-latest"]
+    assert _default(result, "model") == "mistral-medium-latest"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "settings"
+    assert WEB_FIELDS <= _fields(result)
+
+
+async def test_account_model_without_our_label_can_be_saved(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    result = await _options(hass, entry, "glm-5-4")
+    assert not WEB_FIELDS & _fields(result)
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.options["model"] == "glm-5-4"
+
+
+async def test_mistral_5_offers_web_search(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    _mock_account_models(aioclient_mock)
+    for model in ("mistral-5-nano", "mistral-5-flash"):
+        result = await _options(hass, setup_integration, model)
+        assert WEB_FIELDS <= _fields(result), model
+        hass.config_entries.options.async_abort(result["flow_id"])
+
+
+async def test_realtime_stt_model_is_refused(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    _mock_account_models(aioclient_mock)
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {"stt_model": "voxtral-mini-transcribe-realtime-3-1"}
+        )
+
+
+async def test_model_dropdowns_ask_the_entrys_region(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    entry = await _setup_eu_entry(hass, aioclient_mock)
+    _mock_account_models(aioclient_mock, EU)
+    aioclient_mock.mock_calls.clear()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert _choices(result, "model") == ACCOUNT_CHAT_MODELS
+    assert _urls(aioclient_mock) == [f"{EU}/models"]
+
+
+MINI_TTS = "voxtral-mini-tts-3-0"
+TTS_31 = "voxtral-mini-tts-3-1"
+
+
+async def test_tts_model_defaults_to_mini_tts_3(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    assert _default(result, "tts_model") == MINI_TTS
+
+
+async def test_tts_model_is_saved_and_shown_again(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    result = await _options(hass, entry, "ministral-8b-latest", {}, tts_model=TTS_31)
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["tts_model"] == TTS_31
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert _default(result, "tts_model") == TTS_31
+
+
+async def test_tts_model_untouched_keeps_the_saved_one(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    await _set_options(hass, entry, tts_model=TTS_31)
+    await _options(hass, entry, "ministral-8b-latest", {})
+    await hass.async_block_till_done()
+    assert entry.options["tts_model"] == TTS_31
 
 
 async def test_reconfigure_reloads_once(

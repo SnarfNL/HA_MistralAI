@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .const import DEFAULT_STT_MODEL, DOMAIN, TTS_MODEL
+from .const import DEFAULT_STT_MODEL, DEFAULT_TTS_MODEL, DOMAIN
 
 if TYPE_CHECKING:
     from . import MistralConfigEntry, MistralRuntimeData
@@ -37,7 +37,7 @@ STT_DEVICE = DeviceSpec(
 TTS_DEVICE = DeviceSpec(
     "tts",
     "Mistral AI TTS",
-    TTS_MODEL,
+    DEFAULT_TTS_MODEL,
     "https://docs.mistral.ai/capabilities/audio_generation",
 )
 

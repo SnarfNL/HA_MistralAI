@@ -12,13 +12,14 @@ except ImportError:  # pragma: no cover - HA < 2026.9 ships voluptuous only
 from homeassistant import config_entries
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm, selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import MistralClient
+from ._models import chat_model_choices, stt_model_choices, tts_model_choices
+from .api import MistralClient, describe_error
 from .const import (
     API_REGIONS,
-    CHAT_MODELS,
     CONF_API_REGION,
     CONF_MAX_TOKENS,
     CONF_MODEL,
@@ -27,6 +28,7 @@ from .const import (
     CONF_TEMPERATURE,
     CONF_TTS_GAIN_DB,
     CONF_TTS_MODE,
+    CONF_TTS_MODEL,
     CONF_WEB_SEARCH,
     CONF_WEB_SEARCH_MODE,
     CONF_WEB_SEARCH_TRIGGER,
@@ -38,11 +40,11 @@ from .const import (
     DEFAULT_TEMPERATURE,
     DEFAULT_TTS_GAIN_DB,
     DEFAULT_TTS_MODE,
+    DEFAULT_TTS_MODEL,
     DEFAULT_WEB_SEARCH,
     DEFAULT_WEB_SEARCH_MODE,
     DEFAULT_WEB_SEARCH_TRIGGER,
     DOMAIN,
-    STT_MODELS,
     TTS_GAIN_DB_MAX,
     TTS_MODES,
     WEB_SEARCH_MODES,
@@ -217,44 +219,74 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
     def __init__(self) -> None:
         self._model: str = DEFAULT_MODEL
         self._stt_model: str = DEFAULT_STT_MODEL
+        self._tts_model: str = DEFAULT_TTS_MODEL
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Step 1: the chat model and the speech-to-text model."""
+        """Step 1: the chat, speech-to-text and text-to-speech models.
+
+        The dropdowns list the models of the user's account (and region);
+        the built-in lists are the fallback.
+        """
         if user_input is not None:
             self._model = user_input[CONF_MODEL]
             self._stt_model = user_input[CONF_STT_MODEL]
+            self._tts_model = user_input[CONF_TTS_MODEL]
             return await self.async_step_settings()
 
         opts = self.config_entry.options
+        model = opts.get(CONF_MODEL, DEFAULT_MODEL)
+        stt_model = opts.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+        tts_model = opts.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
+        models = await self._async_account_models()
+
+        def dropdown(
+            options: list[str], translation_key: str
+        ) -> selector.SelectSelector:
+            return selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=options,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                    translation_key=translation_key,
+                )
+            )
+
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_MODEL,
-                        default=opts.get(CONF_MODEL, DEFAULT_MODEL),
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=CHAT_MODELS,
-                            mode=selector.SelectSelectorMode.DROPDOWN,
-                            translation_key="model",
-                        )
+                    vol.Optional(CONF_MODEL, default=model): dropdown(
+                        chat_model_choices(models, model), "model"
                     ),
-                    vol.Optional(
-                        CONF_STT_MODEL,
-                        default=opts.get(CONF_STT_MODEL, DEFAULT_STT_MODEL),
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=STT_MODELS,
-                            mode=selector.SelectSelectorMode.DROPDOWN,
-                            translation_key="stt_model",
-                        )
+                    vol.Optional(CONF_STT_MODEL, default=stt_model): dropdown(
+                        stt_model_choices(models, stt_model), "stt_model"
+                    ),
+                    vol.Optional(CONF_TTS_MODEL, default=tts_model): dropdown(
+                        tts_model_choices(models, tts_model), "tts_model"
                     ),
                 }
             ),
         )
+
+    async def _async_account_models(self) -> list[dict[str, Any]] | None:
+        """The account's models, fetched now; the last good list if that fails.
+
+        None when the integration is not loaded (there is no client then) or
+        no list was ever fetched: the dropdowns show the built-in lists.
+        """
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime is None:
+            return None
+        try:
+            models = await runtime.client.list_models()
+        except HomeAssistantError as err:
+            _LOGGER.debug("Mistral model list unavailable: %s", describe_error(err))
+            return runtime.models
+        if not models:
+            return runtime.models
+        runtime.models = models
+        return models
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -272,6 +304,7 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
                 **user_input,
                 CONF_MODEL: self._model,
                 CONF_STT_MODEL: self._stt_model,
+                CONF_TTS_MODEL: self._tts_model,
             }
             if not capable:
                 # Saved as off. Mode and trigger phrases keep their values, so

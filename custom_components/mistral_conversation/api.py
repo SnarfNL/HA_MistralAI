@@ -478,7 +478,7 @@ class MistralClient:
             json=payload,
             timeout=timeout,
             source="tts",
-            log_context=f"voice={voice}",
+            log_context=f"model={payload.get('model')} voice={voice}",
         )
 
     def transcribe(
