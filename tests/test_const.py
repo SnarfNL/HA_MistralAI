@@ -101,6 +101,31 @@ class AgentCapableModelsTests(unittest.TestCase):
             self.assertIn(model, C.AGENT_CAPABLE_MODELS)
 
 
+class AudioModelsTests(unittest.TestCase):
+    """Voxtral 3.1 is offered; the defaults stay on 3.0 for existing setups."""
+
+    def test_stt_models(self) -> None:
+        self.assertEqual(C.DEFAULT_STT_MODEL, "voxtral-mini-transcribe-3-0")
+        self.assertEqual(
+            C.STT_MODELS,
+            [
+                "voxtral-mini-transcribe-3-0",
+                "voxtral-small-transcribe-3-0",
+                "voxtral-mini-transcribe-3-1",
+                "voxtral-small-transcribe-3-1",
+            ],
+        )
+
+    def test_tts_models(self) -> None:
+        self.assertEqual(C.DEFAULT_TTS_MODEL, "voxtral-mini-tts-3-0")
+        self.assertEqual(C.TTS_MODELS, ["voxtral-mini-tts-3-0", "voxtral-mini-tts-3-1"])
+
+
+class ChatModelsTests(unittest.TestCase):
+    def test_medium_is_no_longer_offered(self) -> None:
+        self.assertNotIn("mistral-medium-latest", C.CHAT_MODELS)
+
+
 class ApiConstantsTests(unittest.TestCase):
     def test_api_base_uses_https(self) -> None:
         self.assertTrue(C.MISTRAL_API_BASE.startswith("https://"))

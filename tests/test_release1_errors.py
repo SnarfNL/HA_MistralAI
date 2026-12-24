@@ -99,7 +99,7 @@ class SttTimeoutTests(unittest.IsolatedAsyncioTestCase):
         metadata = SimpleNamespace(language="nl", sample_rate=16000, channel=1, bit_rate=16)
         for failure in FAILURES:
             with self.subTest(failure=repr(failure)):
-                entry = SimpleNamespace(entry_id="entry1")
+                entry = SimpleNamespace(entry_id="entry1", options={})
                 attach_runtime(entry, _RaisingSession(failure))
                 entity = with_hass(stt_module.MistralSTTEntity(entry), SimpleNamespace(data={}))
                 with (

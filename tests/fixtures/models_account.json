@@ -1,0 +1,23 @@
+{"object": "list", "data": [
+  {"id": "ministral-8b-2410", "aliases": ["ministral-8b-latest"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "ministral-3b-2410", "aliases": ["ministral-3b-latest"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "ministral-14b-2512", "aliases": ["ministral-14b-latest"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "mistral-small-2506", "aliases": ["mistral-small-latest"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "mistral-medium-2508", "aliases": ["mistral-medium-latest"], "capabilities": {"completion_chat": true, "function_calling": true}, "deprecation": "2026-10-31T00:00:00Z", "deprecation_replacement_model": "mistral-large-latest"},
+  {"id": "mistral-large-2512", "aliases": ["mistral-large-latest"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "mistral-5-0-nano", "aliases": ["mistral-5-nano"], "capabilities": {"completion_chat": true, "function_calling": true, "reasoning": true}},
+  {"id": "mistral-5-nano", "aliases": ["mistral-5-0-nano"], "capabilities": {"completion_chat": true, "function_calling": true, "reasoning": true}},
+  {"id": "mistral-5-0-flash", "aliases": ["mistral-5-flash"], "capabilities": {"completion_chat": true, "function_calling": true, "reasoning": true}},
+  {"id": "zai-glm-5-4", "aliases": ["glm-5-4"], "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "mathstral-7b-0-1", "aliases": [], "capabilities": {"completion_chat": true, "function_calling": false}},
+  {"id": "mistral-embed-2312", "aliases": ["mistral-embed"], "capabilities": {"embedding": true}},
+  {"id": "voxtral-mini-transcribe-3-0", "aliases": ["voxtral-mini-transcribe-latest"], "capabilities": {"audio_transcription": true}, "audio_transcription_capabilities": {"modes": ["offline"], "context_bias": true}},
+  {"id": "voxtral-small-transcribe-3-0", "aliases": [], "capabilities": {"audio_transcription": true}, "audio_transcription_capabilities": {"modes": ["offline"], "context_bias": true}},
+  {"id": "voxtral-mini-transcribe-3-1", "aliases": [], "capabilities": {"audio_transcription": true}, "audio_transcription_capabilities": {"modes": ["offline"], "context_bias": true}},
+  {"id": "voxtral-small-transcribe-3-1", "aliases": [], "capabilities": {"audio_transcription": true}, "audio_transcription_capabilities": {"modes": ["offline"], "context_bias": true}},
+  {"id": "voxtral-mini-transcribe-realtime-3-1", "aliases": [], "capabilities": {"audio_transcription": true, "audio_transcription_realtime": true}, "audio_transcription_capabilities": {"modes": ["realtime"], "turn_detection": true}},
+  {"id": "voxtral-mini-2602", "aliases": ["voxtral-mini-latest"], "capabilities": {"audio_transcription": true}, "deprecation": "2026-10-31T00:00:00Z", "deprecation_replacement_model": "voxtral-mini-transcribe-3-0"},
+  {"id": "voxtral-mini-tts-3-0", "aliases": ["voxtral-mini-tts-latest", "voxtral-mini-tts-3"], "capabilities": {"audio_speech": true}, "audio_speech_capabilities": {"modes": ["offline", "realtime"], "response_formats": ["mp3", "wav", "pcm", "flac", "opus"]}},
+  {"id": "voxtral-mini-tts-3-1", "aliases": [], "capabilities": {"audio_speech": true}, "audio_speech_capabilities": {"modes": ["offline", "realtime"], "response_formats": ["mp3", "wav", "pcm", "flac", "opus"]}},
+  {"id": "voxtral-mini-tts-2603", "aliases": [], "capabilities": {"audio_speech": true}, "deprecation": "2026-10-31T00:00:00Z"}
+]}
