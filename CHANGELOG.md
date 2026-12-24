@@ -6,6 +6,10 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+
+---
+
+### 2026.12.01 — 2026-12-24
 - **Fixed:** web-search turns now explicitly tell Mistral to run the hosted search tool before answering. Mistral's Conversations API rejects forced `tool_choice` values for `web_search`; the stricter instruction is the probe variant that consistently executed and billed the search. Refs #88.
 - **Added:** the Mistral 5 models, released 2026-12-17, are now selectable in the model picker: `mistral-5-nano` (95B/6.7B-active MoE, built for latency- and cost-sensitive workloads) and `mistral-5-flash` (422B/24B-active MoE, agentic and coding). Both support function calling and the Conversations API, so web search works with them. Capabilities verified against docs.mistral.ai on 2026-12-18. Refs #65 (a dynamic model list would make entries like this one unnecessary).
 - **Changed:** when a retired `mistral-*` model has no available `-latest` alias of the same name,
