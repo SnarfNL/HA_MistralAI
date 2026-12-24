@@ -74,8 +74,10 @@ from .api import (
 from .const import (
     CONF_TTS_GAIN_DB,
     CONF_TTS_MODE,
+    CONF_TTS_MODEL,
     DEFAULT_TTS_GAIN_DB,
     DEFAULT_TTS_MODE,
+    DEFAULT_TTS_MODEL,
     DEFAULT_TTS_VOICE,
     TTS_GAIN_DB_MAX,
     TTS_INTER_SENTENCE_SILENCE_BYTES,
@@ -83,7 +85,6 @@ from .const import (
     TTS_MAX_INFLIGHT_SENTENCES,
     TTS_MIN_SENTENCE_CHARS,
     TTS_MODE_BATCH,
-    TTS_MODEL,
     TTS_WAV_HEADER_SIZE,
 )
 from .entity import TTS_DEVICE, MistralEntity
@@ -205,6 +206,13 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
         self._voice_cache: list[dict[str, Any]] | None = None
         # The "boost not applied" warning is logged once per entity.
         self._gain_skip_logged = False
+
+    def _device_model(self) -> str:
+        return self._tts_model()
+
+    def _tts_model(self) -> str:
+        """The Voxtral TTS model chosen in the options."""
+        return self._entry.options.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
 
     def _gain_db(self) -> float:
         """The configured volume boost in dB, clamped to 0..TTS_GAIN_DB_MAX."""
@@ -358,7 +366,7 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
         # so ask for wav; without one nothing changes (mp3).
         gain_db = self._gain_db()
         payload = {
-            "model": TTS_MODEL,
+            "model": self._tts_model(),
             "input": message,
             "voice_id": voice,
             "response_format": "wav" if gain_db > 0 else "mp3",
@@ -631,7 +639,7 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
         lines emitted by the worker; logic does not depend on it.
         """
         payload = {
-            "model": TTS_MODEL,
+            "model": self._tts_model(),
             "input": text,
             "voice_id": voice,
             "response_format": "wav",

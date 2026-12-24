@@ -1,8 +1,12 @@
-"""Which Mistral models exist, and what to suggest when one is retired (MA-14)."""
+"""Which Mistral models exist, and what to suggest when one is retired (MA-14).
+
+Also builds the model dropdowns of the options from the account's model list.
+"""
 from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -11,7 +15,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 
 from .api import describe_error
-from .const import CHAT_MODELS, CONF_MODEL, DEFAULT_MODEL, DOMAIN
+from .const import (
+    CHAT_MODELS,
+    CONF_MODEL,
+    DEFAULT_MODEL,
+    DOMAIN,
+    STT_MODELS,
+    TTS_MODELS,
+)
 
 if TYPE_CHECKING:
     from . import MistralConfigEntry
@@ -54,6 +65,133 @@ def suggest_replacement(model: str, models: list[dict[str, Any]]) -> str:
         if candidate.split("-")[0] == family and model_available(candidate, models):
             return candidate
     return DEFAULT_MODEL
+
+
+# ---------------------------------------------------------------------------
+# Model dropdowns (options flow)
+# ---------------------------------------------------------------------------
+
+
+def _capabilities(card: dict[str, Any]) -> dict[str, Any]:
+    caps = card.get("capabilities")
+    return caps if isinstance(caps, dict) else {}
+
+
+def _offline(details: Any, realtime_only: bool) -> bool:
+    """True when the model takes a whole request (not only a realtime session).
+
+    Mistral lists the modes (``offline``, ``realtime``) in the details of an
+    audio model; without them, *realtime_only* decides.
+    """
+    modes = details.get("modes") if isinstance(details, dict) else None
+    if isinstance(modes, list) and modes:
+        return "offline" in modes
+    return not realtime_only
+
+
+def is_chat_model(card: dict[str, Any]) -> bool:
+    """A chat model that can call tools (needed to control Home Assistant)."""
+    caps = _capabilities(card)
+    return bool(caps.get("completion_chat")) and bool(caps.get("function_calling"))
+
+
+def is_stt_model(card: dict[str, Any]) -> bool:
+    """A model for /v1/audio/transcriptions; realtime-only models are left out."""
+    caps = _capabilities(card)
+    return bool(caps.get("audio_transcription")) and _offline(
+        card.get("audio_transcription_capabilities"),
+        bool(caps.get("audio_transcription_realtime")),
+    )
+
+
+def is_tts_model(card: dict[str, Any]) -> bool:
+    """A model for /v1/audio/speech that can return mp3 (batch) and wav (stream)."""
+    if not _capabilities(card).get("audio_speech"):
+        return False
+    details = card.get("audio_speech_capabilities")
+    if not _offline(details, False):
+        return False
+    formats = details.get("response_formats") if isinstance(details, dict) else None
+    if isinstance(formats, list) and formats:
+        return {"mp3", "wav"} <= set(formats)
+    return True
+
+
+def _names(card: dict[str, Any]) -> set[str]:
+    """The id and the aliases of one GET /v1/models entry."""
+    names = {card["id"]} if isinstance(card.get("id"), str) and card["id"] else set()
+    aliases = card.get("aliases")
+    if isinstance(aliases, list):
+        names.update(a for a in aliases if isinstance(a, str) and a)
+    return names
+
+
+def _pick(names: set[str], preferred: list[str]) -> str:
+    """The name to show for a model: ours, else ``-latest``, else the shortest."""
+    for name in preferred:
+        if name in names:
+            return name
+    return min(names, key=lambda n: (not n.endswith("-latest"), len(n), n))
+
+
+def _account_models(
+    models: list[dict[str, Any]],
+    kind: Callable[[dict[str, Any]], bool],
+    preferred: list[str],
+) -> list[str]:
+    """The models of one *kind* on the account, each model once.
+
+    Mistral lists a model under several ids that are aliases of each other
+    (``mistral-small-2603``, ``mistral-small-latest``); they are shown as one.
+    Deprecated (Mistral has announced the end) and archived models are left
+    out. Our own picks (*preferred*) come first, in their order, then the
+    others by name.
+    """
+    groups: list[set[str]] = []
+    for card in models:
+        if not kind(card) or card.get("deprecation") or card.get("archived"):
+            continue
+        names = _names(card)
+        if not names:
+            continue
+        for group in [g for g in groups if g & names]:
+            names |= group
+            groups.remove(group)
+        groups.append(names)
+    shown = {_pick(group, preferred) for group in groups}
+    return [m for m in preferred if m in shown] + sorted(shown - set(preferred))
+
+
+def _choices(
+    models: list[dict[str, Any]] | None,
+    kind: Callable[[dict[str, Any]], bool],
+    preferred: list[str],
+    current: str,
+) -> list[str]:
+    """The dropdown: the account's models, else *preferred*; *current* is always in.
+
+    The built-in list is used when no list could be fetched, or when it
+    holds no model of this kind (an odd answer must not empty the dropdown).
+    """
+    choices = _account_models(models or [], kind, preferred) or list(preferred)
+    if current not in choices:
+        choices.append(current)
+    return choices
+
+
+def chat_model_choices(models: list[dict[str, Any]] | None, current: str) -> list[str]:
+    """Chat models for the *AI model* dropdown."""
+    return _choices(models, is_chat_model, CHAT_MODELS, current)
+
+
+def stt_model_choices(models: list[dict[str, Any]] | None, current: str) -> list[str]:
+    """Transcription models for the *Speech-to-text model* dropdown."""
+    return _choices(models, is_stt_model, STT_MODELS, current)
+
+
+def tts_model_choices(models: list[dict[str, Any]] | None, current: str) -> list[str]:
+    """Speech models for the *Text-to-speech model* dropdown."""
+    return _choices(models, is_tts_model, TTS_MODELS, current)
 
 
 def async_clear_stale_issue(hass: HomeAssistant, entry: MistralConfigEntry) -> None:

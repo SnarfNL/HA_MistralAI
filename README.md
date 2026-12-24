@@ -216,6 +216,8 @@ Click the integration → **Configure** to change settings.
 | Option | Default | Description |
 |---|---|---|
 | **AI model** | `ministral-8b-latest` | Which Mistral model to use |
+| **Speech-to-text model** | `voxtral-mini-transcribe-3-0` | Which Voxtral model transcribes speech — see [Choosing the STT model](#choosing-the-stt-model) |
+| **Text-to-speech model** | `voxtral-mini-tts-3-0` | Which Voxtral model speaks the replies — see [Voxtral TTS specifications](#voxtral-tts-specifications) |
 | **System prompt** | See below | Jinja2 template with AI instructions |
 | **Temperature** | `0.7` | Creativity: 0.0 = deterministic, 1.0 = creative |
 | **Max tokens** | `1024` | Maximum response length |
@@ -226,18 +228,23 @@ Click the integration → **Configure** to change settings.
 | **TTS mode** | `Streaming` | `Streaming` (SSE WAV with sentence-level pipelining) or `Batch` (single MP3 request) |
 ### Available models
 
-Verified against Mistral's model lineup, September 2026. All entries use Mistral's `-latest` aliases, which track the current model automatically as Mistral ships new versions (e.g. `mistral-large-latest` now serves Mistral Large 3).
+The model dropdowns in the options are filled from **your Mistral account**: when the options open, the integration asks Mistral which models your API key (and region) can use (`GET /v1/models`, free of charge). A model Mistral releases shows up there without an integration update. The list shows chat models that can call tools (needed to control Home Assistant), each model once; deprecated models and realtime-only speech models are left out. The models below come first and have a description; other models are shown by their Mistral ID. If Mistral cannot be reached, the last list is used, or else the built-in list below.
+
+Verified against Mistral's model lineup, December 2026. Most entries use Mistral's `-latest` aliases, which track the current model automatically as Mistral ships new versions (e.g. `mistral-large-latest` now serves Mistral Large 4).
 
 | Model | Speed | Cost | Best for |
 |---|---|---|---|
 | `ministral-8b-latest` ⭐ | ★★★★★ | $ | Home automation commands — fast, accurate, cheap |
 | `ministral-3b-latest` | ★★★★★ | $ | Ultra-simple commands, lowest latency |
 | `ministral-14b-latest` 🆕 | ★★★★ | $ | New (Dec 2025). Strongest of the small edge models |
+| `mistral-5-nano` 🆕 | ★★★★★ | $ | New (Dec 2026). Mistral 5 Nano — 95B/6.7B-active MoE, fast and cheap, 1M context |
 | `mistral-small-latest` | ★★★★ | $$ | Balanced: quality and speed |
-| `mistral-medium-latest` | ★★★ | $$$ | Required for web search; heavier and pricier |
-| `mistral-large-latest` | ★★★ | $$$$ | Complex reasoning, long conversations; heavier and pricier |
+| `mistral-5-flash` 🆕 | ★★★★ | $$ | New (Dec 2026). Mistral 5 Flash — 422B/24B-active MoE, frontier reasoning, agentic |
+| `mistral-large-latest` | ★★★ | $$$$ | Complex reasoning, long conversations (Mistral Large 4); heavier and pricier |
 
 > **Recommendation:** Start with `ministral-8b-latest`. It has excellent instruction-following, handles structured JSON output reliably (needed for device control), and costs a fraction of larger models.
+>
+> **Deprecated:** `mistral-medium-latest` (Mistral Medium 3.5) is deprecated by Mistral since 31 October 2026 and is retired on 30 April 2027; Mistral recommends Mistral Large 4 instead. It is no longer offered for new choices, but a setup that uses it keeps it (with web search) until then. When Mistral retires it, a repair notification offers a switch.
 >
 > **Removed:** `open-mistral-nemo` (Mistral Nemo 12B) has been deprecated and retired by Mistral and no longer works — switch to `ministral-8b-latest` or `ministral-3b-latest` if your config still uses it.
 
@@ -276,8 +283,8 @@ There is no option for this: Home Assistant core decides. When a reply ends in a
 Web search is only available through Mistral's **Conversations API**, which is a separate,
 slower endpoint than the regular chat completions call and **cannot carry Home
 Assistant tools**. A turn answered by the Conversations API therefore cannot control
-your devices. Requires a model that supports Mistral's built-in web search (`mistral-small-latest`,
-`mistral-medium-latest` or `mistral-large-latest`).
+your devices. Requires a model that supports Mistral's built-in web search (`mistral-5-nano`, `mistral-5-flash`,
+`mistral-small-latest` or `mistral-large-latest`; `mistral-medium-latest` until Mistral retires it).
 
 **Web search routing** controls when that endpoint is used:
 
@@ -380,10 +387,28 @@ A `stt.mistral_ai_stt_voxtral` entity is registered automatically.
 
 | Property | Value |
 |---|---|
-| Model | Voxtral Mini Transcribe 3 (`voxtral-mini-transcribe-3-0`) |
+| Model | Voxtral Mini Transcribe 3 (`voxtral-mini-transcribe-3-0`, default), Voxtral Small Transcribe 3 (`voxtral-small-transcribe-3-0`), or their 3.1 versions (`voxtral-mini-transcribe-3-1`, `voxtral-small-transcribe-3-1`) |
 | Supported format | WAV (16-bit, 16 kHz, mono PCM) |
 | Languages offered in HA | Arabic, Chinese, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Portuguese, Russian, Spanish (auto-detect when none is chosen) |
 | Pricing | See [Mistral's current pricing](https://docs.mistral.ai/inference/pricing) |
+
+### Choosing the STT model
+
+Choose the model under **Settings → Devices & Services → Mistral AI Conversation → Configure → Speech-to-text model** (first step, next to the AI model):
+
+| Model | Best for |
+|---|---|
+| Voxtral Mini Transcribe 3 ⭐ (`voxtral-mini-transcribe-3-0`) | Default. Fast and cheap; works well for most voice commands |
+| Voxtral Small Transcribe 3 (`voxtral-small-transcribe-3-0`) | Most accurate, slightly pricier. A preview model at Mistral; try it when names or words are often misheard |
+| Voxtral Mini Transcribe 3.1 🆕 (`voxtral-mini-transcribe-3-1`) | New (Dec 2026, preview). Newer Mini: 54 languages, same price |
+| Voxtral Small Transcribe 3.1 🆕 (`voxtral-small-transcribe-3-1`) | New (Dec 2026, preview). Newer Small: the most accurate, 54 languages |
+
+Like the AI model list, this list comes from your Mistral account. The realtime
+models (`voxtral-mini-transcribe-realtime-…`) need a WebSocket session and are not
+offered.
+
+The **Mistral AI STT** device shows the model in use. If speech recognition fails
+after switching, check the log (it names the model) and switch back to Mini.
 
 ### Setting STT language
 
@@ -418,7 +443,7 @@ Selectable via **Settings → Devices & Services → Mistral AI Conversation →
 
 | Property | Value |
 |---|---|
-| Model | Voxtral TTS 3 (`voxtral-mini-tts-3-0`) |
+| Model | Voxtral Mini TTS 3 (`voxtral-mini-tts-3-0`, default) or Voxtral Mini TTS 3.1 (`voxtral-mini-tts-3-1`, new in Dec 2026, preview: 39 languages, 43 preset voices). Chosen in the first options step (*Text-to-speech model*); the **Mistral AI TTS** device shows the model in use. If a voice stops working after switching, choose another voice or switch back. |
 | Stream container | WAV (24 kHz, 16-bit, mono PCM) |
 | Batch container | MP3 (base64-wrapped JSON response) |
 | Languages offered in HA | Arabic, Dutch, English, French, German, Hindi, Italian, Portuguese, Spanish |
@@ -473,8 +498,8 @@ A playground that works in Studio and normal values on the Limits page do not pr
 **Q: STT or TTS fails after upgrading to Voxtral 3.**
 A: Check the Home Assistant log for the HTTP status and the request URL (for
 speech generation it also names the voice), and confirm that your Mistral API key
-has access to `voxtral-mini-transcribe-3-0`
-and `voxtral-mini-tts-3-0`. The integration does not automatically fall back to
+has access to the chosen speech-to-text model (`voxtral-mini-transcribe-3-0` by default)
+and the chosen text-to-speech model (`voxtral-mini-tts-3-0` by default). The integration does not automatically fall back to
 Voxtral 2. If voice loading failed, press **Refresh voices** after resolving the
 connection or account access issue.
 

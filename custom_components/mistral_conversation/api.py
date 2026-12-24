@@ -478,11 +478,11 @@ class MistralClient:
             json=payload,
             timeout=timeout,
             source="tts",
-            log_context=f"voice={voice}",
+            log_context=f"model={payload.get('model')} voice={voice}",
         )
 
     def transcribe(
-        self, data_factory: Callable[[], aiohttp.FormData]
+        self, data_factory: Callable[[], aiohttp.FormData], *, model: str
     ) -> AbstractAsyncContextManager[Any]:
         """Speech-to-text upload (multipart)."""
         return self.request(
@@ -492,6 +492,7 @@ class MistralClient:
             source="stt",
             multipart=True,
             data_factory=data_factory,
+            log_context=f"model={model}",
         )
 
     async def list_voices(

@@ -94,6 +94,37 @@ class AgentCapableModelsTests(unittest.TestCase):
         self.assertIn("mistral-medium-latest", C.AGENT_CAPABLE_MODELS)
         self.assertIn("mistral-large-latest", C.AGENT_CAPABLE_MODELS)
 
+    def test_includes_mistral_5(self) -> None:
+        """Mistral 5 (2026-12-17) serves the Conversations API as well."""
+        for model in ("mistral-5-nano", "mistral-5-flash"):
+            self.assertIn(model, C.CHAT_MODELS)
+            self.assertIn(model, C.AGENT_CAPABLE_MODELS)
+
+
+class AudioModelsTests(unittest.TestCase):
+    """Voxtral 3.1 is offered; the defaults stay on 3.0 for existing setups."""
+
+    def test_stt_models(self) -> None:
+        self.assertEqual(C.DEFAULT_STT_MODEL, "voxtral-mini-transcribe-3-0")
+        self.assertEqual(
+            C.STT_MODELS,
+            [
+                "voxtral-mini-transcribe-3-0",
+                "voxtral-small-transcribe-3-0",
+                "voxtral-mini-transcribe-3-1",
+                "voxtral-small-transcribe-3-1",
+            ],
+        )
+
+    def test_tts_models(self) -> None:
+        self.assertEqual(C.DEFAULT_TTS_MODEL, "voxtral-mini-tts-3-0")
+        self.assertEqual(C.TTS_MODELS, ["voxtral-mini-tts-3-0", "voxtral-mini-tts-3-1"])
+
+
+class ChatModelsTests(unittest.TestCase):
+    def test_medium_is_no_longer_offered(self) -> None:
+        self.assertNotIn("mistral-medium-latest", C.CHAT_MODELS)
+
 
 class ApiConstantsTests(unittest.TestCase):
     def test_api_base_uses_https(self) -> None:
@@ -118,6 +149,8 @@ def test_supports_web_search() -> None:
     assert supports_web_search("mistral-small-latest")
     assert supports_web_search("mistral-medium-latest")
     assert supports_web_search("mistral-large-latest")
+    assert supports_web_search("mistral-5-nano")
+    assert supports_web_search("mistral-5-flash")
     assert not supports_web_search("ministral-14b-latest")
     assert not supports_web_search("ministral-8b-latest")
 
@@ -149,7 +182,15 @@ def test_api_base_defaults_to_global() -> None:
 def test_web_search_is_unavailable_on_regional_endpoints() -> None:
     for region in (None, "global"):
         assert C.supports_web_search("mistral-small-latest", region)
+        assert C.supports_web_search("mistral-5-nano", region)
+        assert C.supports_web_search("mistral-5-flash", region)
         assert not C.supports_web_search("ministral-8b-latest", region)
     for region in ("eu", "us"):
-        for model in ("mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"):
+        for model in (
+            "mistral-small-latest",
+            "mistral-medium-latest",
+            "mistral-large-latest",
+            "mistral-5-nano",
+            "mistral-5-flash",
+        ):
             assert not C.supports_web_search(model, region)
