@@ -55,7 +55,7 @@
           "tts_model": "Tekst-naar-spraakmodel"
         },
         "data_description": {
-          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder. De lijst toont de chatmodellen van je Mistral-account die Home Assistant kunnen bedienen (tools); modellen zonder beschrijving staan er met hun Mistral-ID. Mistral 5 Nano en Flash zijn nieuw (dec. 2026) en bij Mistral nog een preview.",
+          "model": "Welk Mistral-model wordt gebruikt. Ministral-8b is aanbevolen voor home automation: snel, goedkoop en sterk in opdrachten uitvoeren. Ministral-14b is nieuw (dec. 2025) en het sterkste van de kleine edge-modellen. Let op: met een gratis/Experiment-API-key lopen vooral de duurdere modellen (Medium, Large) het snelst tegen rate limits aan — zie de opmerking per model hieronder. De lijst toont de chatmodellen van je Mistral-account die Home Assistant kunnen bedienen (tools); modellen zonder beschrijving staan er met hun Mistral-ID. Mistral 5 Nano en Flash zijn nieuw (dec. 2026) en bij Mistral nog een preview. Je kunt ook de ID typen van een model dat niet in de lijst staat, zoals een fine-tuned model; het wordt gecontroleerd met één kleine testaanvraag.",
           "stt_model": "Welk Voxtral-model spraak omzet in tekst wanneer Mistral AI STT in een spraakassistent wordt gebruikt. Voxtral Mini Transcribe 3 is snel en goedkoop. Voxtral Small Transcribe 3 is nauwkeuriger en iets duurder. Voxtral 3.1 (december 2026) is de nieuwere generatie, met 54 talen. Mistral noemt alle Voxtral 3-modellen nog een preview.",
           "tts_model": "Welk Voxtral-model de antwoorden uitspreekt. Voxtral Mini TTS 3 is de standaard. Voxtral Mini TTS 3.1 (december 2026, preview) spreekt 39 talen en heeft 7 extra standaardstemmen. Werkt een stem niet meer na het wisselen, kies dan een andere stem of wissel terug. Het apparaat Mistral AI TTS toont het gebruikte model."
         }
@@ -85,6 +85,11 @@
           "tts_gain_db": "Verhoog het volume van gesproken antwoorden. 0 = ongewijzigd. Gebruik dit als de stem van Mistral te zacht is naast andere stemmen. Luide delen worden zacht begrensd, dus zeer hoge waarden kunnen samengedrukt klinken."
         }
       }
+    },
+    "error": {
+      "model_unknown": "Mistral accepteert dit model niet. Controleer de model-ID, of je account (en regio) het kan gebruiken en of het tools ondersteunt.",
+      "model_unusable": "Dit model kan hier niet worden gebruikt: het is geen chatmodel dat Home Assistant kan bedienen (tools), of Mistral heeft het uitgefaseerd.",
+      "model_check_failed": "Het model kon niet bij Mistral worden gecontroleerd. Probeer het later opnieuw of kies een model uit de lijst."
     }
   },
   "selector": {

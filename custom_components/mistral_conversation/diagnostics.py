@@ -11,7 +11,7 @@ from homeassistant.loader import async_get_integration
 
 from . import MistralConfigEntry
 from ._models import model_available
-from .const import CONF_MODEL, DEFAULT_MODEL, DOMAIN
+from .const import CONF_MODEL, CONF_UNLISTED_MODEL, DEFAULT_MODEL, DOMAIN
 
 TO_REDACT = {CONF_API_KEY}
 REDACTED = "**REDACTED**"
@@ -24,6 +24,12 @@ async def async_get_config_entry_diagnostics(
     runtime = entry.runtime_data
     integration = await async_get_integration(hass, DOMAIN)
     model = entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+    available = (
+        None if runtime.models is None else model_available(model, runtime.models)
+    )
+    if available is False and entry.options.get(CONF_UNLISTED_MODEL) == model:
+        # Typed in by the user: missing from the list does not mean retired.
+        available = None
     api_key = str(entry.data.get(CONF_API_KEY) or "")
 
     def scrub(value: Any) -> Any:
@@ -43,14 +49,7 @@ async def async_get_config_entry_diagnostics(
             "home_assistant": HA_VERSION,
             "integration": str(integration.version),
         },
-        "model": {
-            "configured": model,
-            "available": (
-                None
-                if runtime.models is None
-                else model_available(model, runtime.models)
-            ),
-        },
+        "model": {"configured": model, "available": available},
         "voices_loaded": (
             len(tts_entity.async_get_supported_voices("en")) if tts_entity else 0
         ),

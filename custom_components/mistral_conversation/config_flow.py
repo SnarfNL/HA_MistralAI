@@ -16,7 +16,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm, selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from ._models import chat_model_choices, stt_model_choices, tts_model_choices
+from ._models import (
+    chat_model_choices,
+    listed_chat_model_usable,
+    stt_model_choices,
+    tts_model_choices,
+)
 from .api import MistralClient, describe_error
 from .const import (
     API_REGIONS,
@@ -29,6 +34,7 @@ from .const import (
     CONF_TTS_GAIN_DB,
     CONF_TTS_MODE,
     CONF_TTS_MODEL,
+    CONF_UNLISTED_MODEL,
     CONF_WEB_SEARCH,
     CONF_WEB_SEARCH_MODE,
     CONF_WEB_SEARCH_TRIGGER,
@@ -220,6 +226,10 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
         self._model: str = DEFAULT_MODEL
         self._stt_model: str = DEFAULT_STT_MODEL
         self._tts_model: str = DEFAULT_TTS_MODEL
+        # The account's models as shown in step 1.
+        self._models: list[dict[str, Any]] | None = None
+        # The chosen AI model is not in the list; a test request accepted it.
+        self._unlisted = False
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -227,28 +237,36 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
         """Step 1: the chat, speech-to-text and text-to-speech models.
 
         The dropdowns list the models of the user's account (and region);
-        the built-in lists are the fallback.
+        the built-in lists are the fallback. The AI model can also be typed in
+        (a fine-tune, a brand-new model); it is checked before step 2.
         """
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._model = user_input[CONF_MODEL]
+            self._model = user_input[CONF_MODEL].strip()
             self._stt_model = user_input[CONF_STT_MODEL]
             self._tts_model = user_input[CONF_TTS_MODEL]
-            return await self.async_step_settings()
+            error = await self._async_check_model(self._model)
+            if error is None:
+                return await self.async_step_settings()
+            errors[CONF_MODEL] = error
 
         opts = self.config_entry.options
         model = opts.get(CONF_MODEL, DEFAULT_MODEL)
         stt_model = opts.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
         tts_model = opts.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
-        models = await self._async_account_models()
+        if user_input is None:
+            self._models = await self._async_account_models()
+        models = self._models
 
         def dropdown(
-            options: list[str], translation_key: str
+            options: list[str], translation_key: str, custom_value: bool = False
         ) -> selector.SelectSelector:
             return selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=options,
                     mode=selector.SelectSelectorMode.DROPDOWN,
                     translation_key=translation_key,
+                    custom_value=custom_value,
                 )
             )
 
@@ -256,18 +274,54 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_MODEL, default=model): dropdown(
-                        chat_model_choices(models, model), "model"
+                    vol.Optional(
+                        CONF_MODEL, default=self._model if errors else model
+                    ): dropdown(
+                        chat_model_choices(models, model), "model", custom_value=True
                     ),
-                    vol.Optional(CONF_STT_MODEL, default=stt_model): dropdown(
+                    vol.Optional(
+                        CONF_STT_MODEL,
+                        default=self._stt_model if errors else stt_model,
+                    ): dropdown(
                         stt_model_choices(models, stt_model), "stt_model"
                     ),
-                    vol.Optional(CONF_TTS_MODEL, default=tts_model): dropdown(
+                    vol.Optional(
+                        CONF_TTS_MODEL,
+                        default=self._tts_model if errors else tts_model,
+                    ): dropdown(
                         tts_model_choices(models, tts_model), "tts_model"
                     ),
                 }
             ),
+            errors=errors,
         )
+
+    async def _async_check_model(self, model: str) -> str | None:
+        """An error key when *model* cannot be the AI model, else None.
+
+        The saved model and the ones in the dropdown are fine. Anything else is
+        looked up in the account's list, and tested with one minimal request
+        when the list does not tell.
+        """
+        opts = self.config_entry.options
+        current = opts.get(CONF_MODEL, DEFAULT_MODEL)
+        self._unlisted = False
+        if model == current:
+            self._unlisted = opts.get(CONF_UNLISTED_MODEL) == model
+            return None
+        if model in chat_model_choices(self._models, current):
+            return None
+        if not model:
+            return "model_unknown"
+        usable = listed_chat_model_usable(model, self._models)
+        if usable is not None:
+            return None if usable else "model_unusable"
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime is None:
+            return "model_check_failed"
+        error: str | None = await runtime.client.probe_chat_model(model)
+        self._unlisted = error is None
+        return error
 
     async def _async_account_models(self) -> list[dict[str, Any]] | None:
         """The account's models, fetched now; the last good list if that fails.
@@ -306,6 +360,8 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
                 CONF_STT_MODEL: self._stt_model,
                 CONF_TTS_MODEL: self._tts_model,
             }
+            if self._unlisted:
+                data[CONF_UNLISTED_MODEL] = self._model
             if not capable:
                 # Saved as off. Mode and trigger phrases keep their values, so
                 # they come back when a supporting model is chosen again.

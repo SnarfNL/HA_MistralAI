@@ -18,6 +18,7 @@ from .api import describe_error
 from .const import (
     CHAT_MODELS,
     CONF_MODEL,
+    CONF_UNLISTED_MODEL,
     DEFAULT_MODEL,
     DOMAIN,
     STT_MODELS,
@@ -194,6 +195,20 @@ def tts_model_choices(models: list[dict[str, Any]] | None, current: str) -> list
     return _choices(models, is_tts_model, TTS_MODELS, current)
 
 
+def listed_chat_model_usable(
+    model: str, models: list[dict[str, Any]] | None
+) -> bool | None:
+    """Whether the account's list says *model* can be used as the AI model.
+
+    None when the list does not tell: *model* is not in it, or its entry has no
+    capabilities.
+    """
+    cards = [c for c in models or [] if model in _names(c) and _capabilities(c)]
+    if not cards:
+        return None
+    return any(is_chat_model(card) and not card.get("archived") for card in cards)
+
+
 def async_clear_stale_issue(hass: HomeAssistant, entry: MistralConfigEntry) -> None:
     """Delete the retired-model issue if it is about another model than now.
 
@@ -228,6 +243,14 @@ async def async_check_model(hass: HomeAssistant, entry: MistralConfigEntry) -> N
     if model_available(model, models):
         ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id))
         return
+    if entry.options.get(CONF_UNLISTED_MODEL) == model:
+        # Never was in the list (free input), so only Mistral itself can say
+        # whether it still exists.
+        error = await entry.runtime_data.client.probe_chat_model(model)
+        if error is None:
+            ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id))
+        if error != "model_unknown":
+            return
     replacement = suggest_replacement(model, models)
     ir.async_create_issue(
         hass,

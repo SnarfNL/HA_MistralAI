@@ -1,18 +1,25 @@
 """Retired-model repair (MA-14): detection, suggested replacement, fix flow."""
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
+    AiohttpClientMockResponse,
 )
 
 from custom_components.mistral_conversation._models import (
+    MODEL_CHECK_INTERVAL,
     async_check_model,
     issue_id,
     suggest_replacement,
@@ -224,3 +231,86 @@ async def test_stale_fix_flow_never_overwrites_a_manual_model_choice(
     result = await flow.async_step_init()
     assert result["type"] == "create_entry"
     assert entry.options["model"] == "mistral-large-latest"
+
+
+@pytest.mark.parametrize(
+    ("status", "retired"), [(200, False), (500, False), (404, True)]
+)
+async def test_unlisted_model_is_retired_only_when_mistral_refuses_it(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    status: int,
+    retired: bool,
+) -> None:
+    """A typed-in model is never in the list, so that alone says nothing (MA-32)."""
+    entry = setup_integration
+    aioclient_mock.post(f"{BASE}/chat/completions", status=status, json={})
+    hass.config_entries.async_update_entry(
+        entry, options={"model": "ft:my-model", "unlisted_model": "ft:my-model"}
+    )
+    await hass.async_block_till_done()
+    await async_check_model(hass, entry)
+    assert (_issue(hass, entry) is not None) is retired
+
+
+async def test_unlisted_model_that_works_again_clears_the_issue(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = setup_integration
+    # Without the mark (an older entry) a model outside the list is retired.
+    await _set_model(hass, entry, "ft:my-model")
+    await async_check_model(hass, entry)
+    assert _issue(hass, entry) is not None
+    aioclient_mock.post(f"{BASE}/chat/completions", json={})
+    hass.config_entries.async_update_entry(
+        entry, options={"model": "ft:my-model", "unlisted_model": "ft:my-model"}
+    )
+    await hass.async_block_till_done()
+    await async_check_model(hass, entry)
+    assert _issue(hass, entry) is None
+
+
+@pytest.mark.parametrize("change", ["other_model", "remove", "none"])
+async def test_daily_check_does_not_report_a_replaced_model(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    change: str,
+) -> None:
+    """The test request can still be open when the user picks another model."""
+    entry = setup_integration
+    url = f"{BASE}/chat/completions"
+    aioclient_mock.post(url, json={})
+    hass.config_entries.async_update_entry(
+        entry, options={"model": "ft:my-model", "unlisted_model": "ft:my-model"}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _issue(hass, entry) is None
+
+    asked, answer = asyncio.Event(), asyncio.Event()
+
+    async def _slow_404(method, url, data) -> AiohttpClientMockResponse:
+        asked.set()
+        await answer.wait()
+        return AiohttpClientMockResponse(method, url, status=404, json={})
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{BASE}/models", text=load_fixture("models.json"))
+    aioclient_mock.get(
+        "https://api.mistral.ai/v2/audio/voices", text=load_fixture("voices.json")
+    )
+    aioclient_mock.post(url, side_effect=_slow_404)
+    async_fire_time_changed(hass, dt_util.utcnow() + MODEL_CHECK_INTERVAL)
+    async with asyncio.timeout(5):
+        await asked.wait()
+
+    if change == "other_model":
+        await _set_model(hass, entry, "mistral-large-latest")
+    elif change == "remove":
+        await hass.config_entries.async_remove(entry.entry_id)
+    answer.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (_issue(hass, entry) is not None) is (change == "none")

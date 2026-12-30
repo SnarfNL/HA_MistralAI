@@ -230,6 +230,8 @@ Click the integration → **Configure** to change settings.
 
 The model dropdowns in the options are filled from **your Mistral account**: when the options open, the integration asks Mistral which models your API key (and region) can use (`GET /v1/models`, free of charge). A model Mistral releases shows up there without an integration update. The list shows chat models that can call tools (needed to control Home Assistant), each model once; deprecated models and realtime-only speech models are left out. The models below come first and have a description; other models are shown by their Mistral ID. If Mistral cannot be reached, the last list is used, or else the built-in list below.
 
+A model that is not in the list, such as a fine-tuned or brand-new model, can be typed into the **AI model** field by its Mistral ID. The integration checks it before you can continue: a model Mistral does not list gets one tiny test request (a fraction of a cent), and a model that Mistral refuses or that cannot call tools shows an error. As long as such a model is in use, the test request is repeated once a day and whenever the integration starts or reloads (for example after a settings change), to notice when the model is retired.
+
 Verified against Mistral's model lineup, December 2026. Most entries use Mistral's `-latest` aliases, which track the current model automatically as Mistral ships new versions (e.g. `mistral-large-latest` now serves Mistral Large 4).
 
 | Model | Speed | Cost | Best for |

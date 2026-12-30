@@ -36,6 +36,30 @@ async def test_diagnostics_content(
     assert diag["voices_loaded"] == 2
 
 
+@pytest.mark.parametrize(
+    ("options", "available"),
+    [
+        ({"model": "ministral-8b-latest"}, True),
+        ({"model": "open-mistral-nemo"}, False),
+        # Typed in by the user (MA-32): not in the list, which says nothing.
+        ({"model": "ft:my-model", "unlisted_model": "ft:my-model"}, None),
+    ],
+)
+async def test_diagnostics_model_available(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    options: dict[str, str],
+    available: bool | None,
+) -> None:
+    entry = setup_integration
+    aioclient_mock.post(f"{BASE}/chat/completions", json={})
+    hass.config_entries.async_update_entry(entry, options=options)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["model"] == {"configured": options["model"], "available": available}
+
+
 async def test_diagnostics_never_contains_api_key(
     hass: HomeAssistant, setup_integration: MockConfigEntry
 ) -> None:
