@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 try:
     # HA 2026.9+ validates with probatio; ``voluptuous`` is only an alias.
     import probatio as vol
 except ImportError:  # pragma: no cover - HA < 2026.9 ships voluptuous only
-    import voluptuous as vol  # type: ignore[no-redef]
+    import voluptuous as vol  # type: ignore[no-redef]  # same API, other name
 from homeassistant import config_entries
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import callback
@@ -50,6 +50,9 @@ from .const import (
     WEB_SEARCH_MODES,
     supports_web_search,
 )
+
+if TYPE_CHECKING:
+    from . import MistralRuntimeData
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -275,7 +278,9 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
         None when the integration is not loaded (there is no client then) or
         no list was ever fetched: the dropdowns show the built-in lists.
         """
-        runtime = getattr(self.config_entry, "runtime_data", None)
+        runtime: MistralRuntimeData | None = getattr(
+            self.config_entry, "runtime_data", None
+        )
         if runtime is None:
             return None
         try:

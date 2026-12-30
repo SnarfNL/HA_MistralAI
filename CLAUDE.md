@@ -31,7 +31,7 @@ python scripts/component_requirements.py > requirements_components.txt
 pip install -r requirements_components.txt
 ruff check .        # must pass
 pytest              # must pass; add --cov for the coverage gates
-mypy                # must pass
+mypy                # must pass (strict, see pyproject.toml)
 ```
 
 HA's test runner needs Linux or macOS; on Windows the tests run in CI.
@@ -62,6 +62,7 @@ Write it in English, with: the problem, what changed (plain language, no jargon)
 - API keys are checked with `MistralClient.validate_key()` (setup, config flow, reauth, reconfigure), which runs before the entry's runtime data exists; no code calls the session directly. It catches `(aiohttp.ClientError, TimeoutError)` — aiohttp raises `TimeoutError`, which is not a `ClientError`.
 - Never log or format an aiohttp exception with `%r` or `!r`: the repr of `ClientResponseError` contains the request headers, including the API key. Use `describe_error(err)`.
 - Never put raw API response bodies in errors shown to users; log them instead.
+- `mypy` runs in strict mode. A `# type: ignore` in the integration needs an error code and a reason.
 - Target Python 3.13 and the minimum HA version in hacs.json.
 
 ## Hard-won HA / Mistral facts (do not "fix" these)

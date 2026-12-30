@@ -83,7 +83,8 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
         super().__init__(entry, "stt")
 
     def _device_model(self) -> str:
-        return self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+        model: str = self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+        return model
 
     @property
     def supported_languages(self) -> list[str]:

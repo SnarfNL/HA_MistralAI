@@ -442,7 +442,7 @@ async def _async_stream_delta(
     str/ToolInput objects will raise TypeError — dicts are required.
     """
     buffer = b""
-    current_tool_calls: dict[int, dict] = {}
+    current_tool_calls: dict[int, dict[str, Any]] = {}
     # Reasoning of a thinking model, kept so the next request can replay it.
     thinking_parts: list[str] = []
     native_sent = False
@@ -605,7 +605,8 @@ class MistralConversationEntity(MistralEntity, ConversationEntity):
         return MATCH_ALL
 
     def _device_model(self) -> str:
-        return self._entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+        model: str = self._entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+        return model
 
     async def _async_handle_message(
         self,
