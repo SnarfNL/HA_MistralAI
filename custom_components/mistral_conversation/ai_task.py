@@ -94,7 +94,8 @@ class MistralAITaskEntity(MistralEntity, AITaskEntity):
         super().__init__(entry, "ai_task")
 
     def _device_model(self) -> str:
-        return self._entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+        model: str = self._entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+        return model
 
     async def _read_attachment(self, path: Path, mime_type: str) -> dict[str, Any]:
         data = await self.hass.async_add_executor_job(path.read_bytes)
@@ -110,7 +111,9 @@ class MistralAITaskEntity(MistralEntity, AITaskEntity):
             if a.mime_type.startswith("image/")
         ]
 
-        async def _read_one(attachment) -> dict[str, Any] | None:
+        async def _read_one(
+            attachment: conversation.Attachment,
+        ) -> dict[str, Any] | None:
             try:
                 return await self._read_attachment(attachment.path, attachment.mime_type)
             except OSError as err:
@@ -137,7 +140,7 @@ class MistralAITaskEntity(MistralEntity, AITaskEntity):
         }
 
     @staticmethod
-    def _structure_to_json_schema(structure) -> dict[str, Any] | None:
+    def _structure_to_json_schema(structure: Any) -> dict[str, Any] | None:
         """Convert an HA voluptuous ``structure`` schema to a Mistral JSON schema.
 
         Uses ``_schema_to_openapi()`` — the same probatio/voluptuous_openapi
@@ -211,7 +214,8 @@ class MistralAITaskEntity(MistralEntity, AITaskEntity):
             schema: dict[str, Any] = {"type": "object", "properties": properties}
             if required:
                 schema["required"] = required
-            return _sanitize(schema)
+            sanitized: dict[str, Any] = _sanitize(schema)
+            return sanitized
         except Exception as err:  # noqa: BLE001 - HA selector shapes vary; log and fall back rather than crash
             _LOGGER.warning("Could not build JSON schema from HA selectors: %s", err)
             return None

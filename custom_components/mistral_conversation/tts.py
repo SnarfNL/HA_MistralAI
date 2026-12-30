@@ -45,11 +45,11 @@ from typing import Any
 
 from homeassistant.components.tts import (
     TextToSpeechEntity,
-    TTSAudioRequest,
     TTSAudioResponse,
     TtsAudioType,
     Voice,
 )
+from homeassistant.components.tts.entity import TTSAudioRequest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -212,7 +212,8 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
 
     def _tts_model(self) -> str:
         """The Voxtral TTS model chosen in the options."""
-        return self._entry.options.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
+        model: str = self._entry.options.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
+        return model
 
     def _gain_db(self) -> float:
         """The configured volume boost in dB, clamped to 0..TTS_GAIN_DB_MAX."""
@@ -468,13 +469,13 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
         """
         sem = asyncio.Semaphore(TTS_MAX_INFLIGHT_SENTENCES)
         outer_q: asyncio.Queue[asyncio.Queue[Any] | None] = asyncio.Queue()
-        fetch_tasks: list[asyncio.Task] = []
+        fetch_tasks: list[asyncio.Task[None]] = []
         end_marker = object()
         # Set when a sentence fails with an error no later sentence can
         # survive (invalid key, rate limit): nothing more is sent to Mistral.
         stop = asyncio.Event()
 
-        async def fetch_sentence(idx: int, text: str) -> asyncio.Queue:
+        async def fetch_sentence(idx: int, text: str) -> asyncio.Queue[Any]:
             # Unbounded queue: avoids a cancellation-time deadlock where a
             # worker stuck on ``await inner.put(...)`` (queue at maxsize) can't
             # reach its finally block, leaving the consumer's ``gather`` to
@@ -482,7 +483,7 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
             # in-flight count (a few MB worst-case), which is fine on any HA
             # host. Backpressure on the wire still applies because Mistral
             # streams chunks at their generation rate.
-            inner: asyncio.Queue = asyncio.Queue()
+            inner: asyncio.Queue[Any] = asyncio.Queue()
 
             async def worker() -> None:
                 try:
@@ -625,7 +626,7 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
         self,
         text: str,
         voice: str,
-        out_queue: asyncio.Queue,
+        out_queue: asyncio.Queue[Any],
         idx: int | None = None,
     ) -> None:
         """POST one sentence and pump SSE-decoded audio bytes into *out_queue*.

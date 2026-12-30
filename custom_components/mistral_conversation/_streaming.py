@@ -154,7 +154,7 @@ def wav_is_pcm16(header: bytes) -> bool:
         (bits,) = struct.unpack_from("<H", header, 34)
     except struct.error:
         return False
-    return tag == 1 and bits == 16
+    return bool(tag == 1 and bits == 16)
 
 
 @lru_cache(maxsize=16)

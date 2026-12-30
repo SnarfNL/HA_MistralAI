@@ -10,6 +10,7 @@ Only the label changes; the ``voice_id`` sent to Mistral is never touched.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 # Language part of a preset slug -> readable name. Unknown codes stay as-is.
 _LANGUAGE_NAMES = {
@@ -63,9 +64,9 @@ def _primary_language(code: str) -> str:
     return code.strip().lower().replace("_", "-").split("-", 1)[0]
 
 
-def _item_label(item: dict) -> str:
+def _item_label(item: dict[str, Any]) -> str:
     """Use the slug for older presets and language metadata for new presets."""
-    name = item.get("name") or item["id"]
+    name: str = item.get("name") or item["id"]
     if item.get("type") != "preset":
         return name
     slug = item.get("slug") or ""
@@ -78,8 +79,8 @@ def _item_label(item: dict) -> str:
     return f"{name} ({languages})" if languages else name
 
 
-def _sort_key(item: dict) -> tuple:
-    name = item.get("name") or item["id"]
+def _sort_key(item: dict[str, Any]) -> tuple[int, str, str, bool | int, str]:
+    name: str = item.get("name") or item["id"]
     if item.get("type") != "preset":
         # Custom voices first, alphabetically.
         return (0, name.casefold(), "", 0, "")
@@ -92,7 +93,7 @@ def _sort_key(item: dict) -> tuple:
 
 
 def build_voice_list(
-    items: list[dict], language: str | None = None
+    items: list[dict[str, Any]], language: str | None = None
 ) -> list[tuple[str, str]]:
     """Turn the account's voice items into sorted ``(voice_id, label)`` pairs.
 
