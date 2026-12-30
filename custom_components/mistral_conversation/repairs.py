@@ -11,7 +11,8 @@ except ImportError:  # pragma: no cover - HA < 2026.9 ships voluptuous only
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_MODEL, DEFAULT_MODEL
+from ._models import reasoning_efforts
+from .const import CONF_MODEL, CONF_REASONING_EFFORT, DEFAULT_MODEL
 
 if TYPE_CHECKING:
     # Only for type checking: RepairsFlowResult exists from HA 2026.9.
@@ -46,10 +47,17 @@ class ModelRetiredRepairFlow(RepairsFlow):
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
         if user_input is not None:
             if entry is not None and not self._is_stale():
+                options = {**entry.options, CONF_MODEL: self._replacement}
+                # An effort the new model does not accept goes back to
+                # Mistral's default; otherwise every request could be refused.
+                runtime = getattr(entry, "runtime_data", None)
+                models = runtime.models if runtime is not None else None
+                if options.get(CONF_REASONING_EFFORT) not in reasoning_efforts(
+                    self._replacement, models
+                ):
+                    options.pop(CONF_REASONING_EFFORT, None)
                 # Writing the options reloads the entry, as any options change does.
-                self.hass.config_entries.async_update_entry(
-                    entry, options={**entry.options, CONF_MODEL: self._replacement}
-                )
+                self.hass.config_entries.async_update_entry(entry, options=options)
             return self.async_create_entry(data={})
         return self.async_show_form(
             step_id="confirm",

@@ -148,6 +148,47 @@ async def test_fix_flow_applies_replacement_and_clears_issue(
     assert _issue(hass, entry) is None
 
 
+@pytest.mark.parametrize(
+    ("old", "effort", "expected"),
+    [
+        # The replacement takes no effort, does not take this one, or does.
+        ("open-mistral-nemo", "max", {"model": "ministral-8b-latest"}),
+        ("mistral-tiny-2312", "max", {"model": "mistral-small-latest"}),
+        (
+            "mistral-tiny-2312",
+            "high",
+            {"model": "mistral-small-latest", "reasoning_effort": "high"},
+        ),
+    ],
+)
+async def test_fix_flow_keeps_only_an_effort_the_new_model_accepts(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    old: str,
+    effort: str,
+    expected: dict[str, str],
+) -> None:
+    entry = setup_integration
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "model": old,
+            "reasoning_effort": effort,
+            "temperature": 0.3,
+        },
+    )
+    await hass.async_block_till_done()
+    await async_check_model(hass, entry)
+    assert await async_setup_component(hass, "repairs", {})
+    manager = hass.data["repairs"]["flow_manager"]
+    result = await manager.async_init(
+        DOMAIN, data={"issue_id": issue_id(entry.entry_id)}
+    )
+    await manager.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.options == {**expected, "temperature": 0.3}
+
+
 async def test_fix_flow_for_a_removed_entry_just_closes(
     hass: HomeAssistant, setup_integration: MockConfigEntry
 ) -> None:

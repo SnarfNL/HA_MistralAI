@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Added:** a *Reasoning effort* choice in the second options step, for models that accept it. *Low* makes Mistral 5 Nano and Flash answer faster; without this choice Mistral uses *High* for them. The choices follow the selected model (from `GET /v1/models`, else a built-in list). The default is *Mistral's default*, so existing setups do not change. It applies to the conversation agent and to AI Task. Closes #114.
 
 ---
 

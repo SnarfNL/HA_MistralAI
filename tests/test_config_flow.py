@@ -1,6 +1,7 @@
 """Config flow, reauth and options flow on real HA (100 % coverage gate)."""
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -949,3 +950,101 @@ async def test_no_api_access_is_checked_on_the_chosen_region(
     )
     assert result["errors"] == {"base": "no_api_access"}
     assert _urls(aioclient_mock) == [f"{EU}/models", f"{EU}/chat/completions"]
+
+
+# ---------------------------------------------------------------------------
+# Reasoning effort follows the model (#114)
+# ---------------------------------------------------------------------------
+
+
+async def test_reasoning_effort_is_hidden_for_a_model_without_it(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    result = await _options(hass, setup_integration, "ministral-8b-latest")
+    assert "reasoning_effort" not in _fields(result)
+
+
+async def test_reasoning_effort_is_offered_and_defaults_to_mistrals_default(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    result = await _options(hass, setup_integration, "mistral-large-latest")
+    assert _choices(result, "reasoning_effort") == ["default", "low", "medium", "high"]
+    assert _default(result, "reasoning_effort") == "default"
+
+
+async def test_reasoning_effort_choices_come_from_the_account(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """The list fetched when the options open decides, for any model."""
+    aioclient_mock.clear_requests()
+    models = json.loads(load_fixture("models_account.json"))
+    for card in models["data"]:
+        if card["id"] == "zai-glm-5-4":
+            card["reasoning_efforts"] = ["low", "max"]
+    aioclient_mock.get(f"{BASE}/models", json=models)
+    result = await _options(hass, setup_integration, "glm-5-4")
+    assert _choices(result, "reasoning_effort") == ["default", "low", "max"]
+
+
+async def test_reasoning_effort_is_saved_and_shown_again(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    await _options(hass, entry, "mistral-5-nano", {"reasoning_effort": "low"})
+    await hass.async_block_till_done()
+    assert entry.options["reasoning_effort"] == "low"
+    result = await _options(hass, entry, "mistral-5-nano")
+    assert _default(result, "reasoning_effort") == "low"
+
+
+async def test_reasoning_effort_the_new_model_refuses_goes_back_to_the_default(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    await _set_options(
+        hass, entry, model="mistral-large-latest", reasoning_effort="medium"
+    )
+    await _options(hass, entry, "mistral-small-latest", {})
+    await hass.async_block_till_done()
+    assert entry.options["reasoning_effort"] == "default"
+
+
+async def test_reasoning_effort_is_dropped_for_a_model_without_it(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    await _set_options(
+        hass, entry, model="mistral-large-latest", reasoning_effort="low"
+    )
+    await _options(hass, entry, "ministral-8b-latest", {})
+    await hass.async_block_till_done()
+    assert "reasoning_effort" not in entry.options
+
+
+async def test_reasoning_effort_survives_a_save_while_mistral_is_unreachable(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Not loaded, so no model list: the saved value of the same model stays."""
+    entry = mock_config_entry
+    hass.config_entries.async_update_entry(
+        entry, options={"model": "glm-5-4", "reasoning_effort": "low"}
+    )
+    await _options(hass, entry, "glm-5-4", {"temperature": 0.3})
+    assert entry.options["temperature"] == 0.3
+    assert entry.options["reasoning_effort"] == "low"
+
+
+async def test_reasoning_effort_the_model_does_not_accept_is_refused(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    with pytest.raises(InvalidData):
+        await _options(
+            hass, setup_integration, "mistral-small-latest", {"reasoning_effort": "max"}
+        )

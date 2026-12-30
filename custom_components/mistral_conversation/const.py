@@ -11,6 +11,7 @@ CONF_TTS_MODEL = "tts_model"
 CONF_PROMPT = "prompt"
 CONF_MAX_TOKENS = "max_tokens"
 CONF_TEMPERATURE = "temperature"
+CONF_REASONING_EFFORT = "reasoning_effort"
 CONF_WEB_SEARCH = "web_search"
 CONF_WEB_SEARCH_MODE = "web_search_mode"
 CONF_WEB_SEARCH_TRIGGER = "web_search_trigger"
@@ -49,6 +50,8 @@ WEB_SEARCH_TOOL_NAME = "web_search"
 DEFAULT_MODEL = "ministral-8b-latest"
 DEFAULT_MAX_TOKENS = 1024
 DEFAULT_TEMPERATURE = 0.7  # Mistral range: 0.0–1.0
+# Not a Mistral value: nothing is sent, so the model uses its own default.
+REASONING_EFFORT_DEFAULT = "default"
 DEFAULT_WEB_SEARCH = False
 DEFAULT_WEB_SEARCH_MODE = WEB_SEARCH_MODE_MODEL
 # Optional comma-separated trigger phrases. When non-empty they are LEADING:
@@ -121,6 +124,18 @@ CHAT_MODELS = [
     "mistral-5-flash",  # Mistral 5 Flash (Dec 2026): frontier reasoning, agentic
     "mistral-large-latest",  # Most capable (Mistral Large 4); pricier — often rate-limited on free-tier keys
 ]
+
+# The reasoning_effort values each model accepts, lowest first. Only used when
+# GET /v1/models gives no `reasoning_efforts` for the model (see _models.py).
+# Mistral 5: model card; the others: docs.mistral.ai, December 2026. Mistral
+# Medium is no longer offered, but existing setups can still use it.
+REASONING_EFFORTS = {
+    "mistral-5-nano": ["low", "high", "max"],
+    "mistral-small-latest": ["none", "high"],
+    "mistral-5-flash": ["low", "high", "max"],
+    "mistral-large-latest": ["low", "medium", "high"],
+    "mistral-medium-latest": ["none", "high"],
+}
 
 # Models that support the Agents/Conversations API (required for web search)
 AGENT_CAPABLE_MODELS = [
