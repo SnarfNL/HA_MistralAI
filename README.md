@@ -251,7 +251,7 @@ Verified against Mistral's model lineup, December 2026. Most entries use Mistral
 
 ### Reasoning effort
 
-Some models think before they answer. This setting tells them how much: a lower effort gives faster replies, a higher one gives more thorough answers and uses more tokens. It is only shown for a model that accepts it, and the choices depend on the model:
+Some models think before they answer. This setting tells them how much: a lower effort can give faster replies, a higher one can give more thorough answers and use more tokens. It is only shown for a model that accepts it, and the choices depend on the model:
 
 | Model | Choices | Mistral's default |
 |---|---|---|
@@ -261,7 +261,7 @@ Some models think before they answer. This setting tells them how much: a lower 
 
 For other models, the choices come from your Mistral account. The setting applies to the conversation agent and to AI Task, not to the web search itself. If you switch to a model that does not accept your choice, it goes back to *Mistral's default*.
 
-> **Tip:** for voice control with Mistral 5 Nano, choose **Low** and set the temperature to `1`. Mistral recommends both: low effort when speed matters, and temperature 1 for this model.
+> **Tip:** for voice control with Mistral 5 Nano, choose **Low** and set the temperature to `1`. Mistral recommends both: low effort when speed matters, and temperature 1 for this model. For short questions the difference in speed can be too small to notice.
 
 ### System prompt
 
