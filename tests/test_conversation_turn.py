@@ -10,7 +10,9 @@ import unittest
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from homeassistant.components import conversation as ha_conversation
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import llm
 
 from custom_components.mistral_conversation import conversation as conv_module
 from custom_components.mistral_conversation.api import mistral_error
@@ -44,10 +46,33 @@ class _ChatLog:
             if self.stream_error is not None:
                 # Stands in for an HA tool failing while the reply streams.
                 raise self.stream_error
+            if delta.get("role") == "tool_result":
+                fields = {k: v for k, v in delta.items() if k != "role"}
+                self.content.append(
+                    ha_conversation.ToolResultContent(agent_id=agent_id, **fields)
+                )
             yield delta
 
     def async_add_assistant_content_without_tools(self, content) -> None:
         self.content.append(content)
+
+
+def _ask_for_search(chat_log: _ChatLog, searches: list | None) -> None:
+    """What ``_stream_and_collect`` does when the model calls ``web_search``."""
+    if searches is None:
+        return
+    search = llm.ToolInput(
+        id="call-1",
+        tool_name="web_search",
+        tool_args={"query": "weather amsterdam"},
+        external=True,
+    )
+    chat_log.content.append(
+        ha_conversation.AssistantContent(
+            agent_id="conversation.mistral", tool_calls=[search]
+        )
+    )
+    searches.append(search)
 
 
 def _user_input(text: str = "search the weather") -> SimpleNamespace:
@@ -133,8 +158,8 @@ class NoDoubleRetryTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_requested_search_does_not_retry_on_unrecoverable_errors(self) -> None:
         entity = _entity(WEB_SEARCH_BY_MODEL)
 
-        async def model_asks_for_search(payload, chat_log, user_input, *, intercept_tool, intercepted):
-            intercepted.append("weather amsterdam")
+        async def model_asks_for_search(payload, chat_log, user_input, *, searches):
+            _ask_for_search(chat_log, searches)
 
         stream = AsyncMock(side_effect=model_asks_for_search)
         with (
@@ -273,9 +298,8 @@ class SearchVisibilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_model_search_is_logged_as_a_warning(self) -> None:
         entity = _entity(WEB_SEARCH_BY_MODEL)
 
-        async def model_asks_for_search(payload, chat_log, user_input, *, intercept_tool, intercepted):
-            if intercept_tool:
-                intercepted.append("weather amsterdam")
+        async def model_asks_for_search(payload, chat_log, user_input, *, searches):
+            _ask_for_search(chat_log, searches)
 
         with (
             patch.object(entity, "_conversations_chat", AsyncMock(side_effect=mistral_error("cannot_connect"))),
@@ -294,10 +318,9 @@ class ModelSearchMessageTests(unittest.IsolatedAsyncioTestCase):
         entity = _entity(WEB_SEARCH_BY_MODEL)
         payloads: list[dict] = []
 
-        async def model_asks_for_search(payload, chat_log, user_input, *, intercept_tool, intercepted):
+        async def model_asks_for_search(payload, chat_log, user_input, *, searches):
             payloads.append(payload)
-            if intercept_tool:
-                intercepted.append("weather amsterdam")
+            _ask_for_search(chat_log, searches)
 
         chat_search = AsyncMock(side_effect=search_result)
         with (
@@ -309,6 +332,10 @@ class ModelSearchMessageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(payloads), 2)
         self.assertEqual(chat_search.await_count, 1)  # at most one search per turn
         self.assertNotIn("tools", payloads[1])  # the search tool is withdrawn
+        # Tool output with its matching call, never something the user said.
+        call, result = payloads[1]["messages"][-2:]
+        self.assertEqual((call["role"], result["role"]), ("assistant", "tool"))
+        self.assertEqual(call["tool_calls"][0]["id"], result["tool_call_id"])
         return payloads[1]["messages"]
 
     async def test_failed_search_tells_the_model_not_to_answer_from_memory(self) -> None:
