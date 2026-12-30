@@ -23,12 +23,34 @@ from typing import Any
 
 _SENTENCE_END = re.compile(r"[.!?]+(?=\s|$)")
 _LAST_WORD_BEFORE_TERMINATOR = re.compile(r"(\S+?)[.!?]+$")
+# Abbreviations made of single letters (``o.a.``, ``d.w.z.``, ``z.B.``) need no
+# entry here, see _LETTERS_ONLY.
 _ABBREV: frozenset[str] = frozenset(
     {
+        # English
         "mr", "mrs", "ms", "dr", "sr", "jr", "st", "vs", "etc",
-        "e.g", "i.e", "fig", "no", "vol", "pp",
+        "fig", "no", "vol", "pp",
+        # Dutch
+        "bijv", "bv", "enz", "evt", "excl", "incl", "ca", "nr", "resp",
+        "dhr", "mevr", "prof",
+        # German
+        "usw", "bzw", "evtl", "ggf", "inkl", "exkl", "vgl", "zzgl",
+        # French ("ex" is the second half of "p. ex.")
+        "p.ex", "ex", "c.-à-d", "env", "cf", "mme", "mlle",
     }
 )
+# Single letters separated by dots: "o.a", "d.w.z", "z.B", "i.e", and also the
+# first half of one that is still being streamed ("d.w") or written with spaces
+# ("z." in "z. B.").
+_LETTERS_ONLY = re.compile(r"[^\W\d_](?:\.[^\W\d_])*")
+# A lone "u" (Dutch "voor u.") or "a" (French "il y en a.") after a normal word
+# ends a sentence. "a" only once whitespace follows its dot: while streaming,
+# "a." can still become "a.u.b.". "u." is not held back, so "Lampen u.a." can be
+# cut there, but a sentence such as "Ik zoek het op voor u." is spoken at once.
+_ONE_LETTER_WORD = re.compile(r"[^\W\d_]\s([ua])\.$")
+_OPENING_PUNCTUATION = "([{\"'„“”‚‘’«‹"
+# Followed by whitespace, so "3,5" and "10:30" are never cut in half.
+_CLAUSE_END = re.compile(r"[,;:](?=\s)")
 
 
 def has_speakable_content(text: str) -> bool:
@@ -42,8 +64,49 @@ def has_speakable_content(text: str) -> bool:
     return any(c.isalpha() or c.isdigit() for c in text)
 
 
+def _is_abbreviation(word: str) -> bool:
+    """True if *word* (without its final dot) is an abbreviation."""
+    word = word.lstrip(_OPENING_PUNCTUATION)
+    return word.lower() in _ABBREV or _LETTERS_ONLY.fullmatch(word) is not None
+
+
+def _ends_in_abbreviation(candidate: str, *, at_end: bool) -> bool:
+    """True if the final dot of *candidate* belongs to an abbreviation.
+
+    *at_end*: nothing has been received after that dot yet.
+    """
+    if not candidate.endswith("."):
+        return False  # "?" and "!" always end a sentence
+    word = _ONE_LETTER_WORD.search(candidate)
+    if word is not None:
+        return word.group(1) == "a" and at_end
+    match = _LAST_WORD_BEFORE_TERMINATOR.search(candidate)
+    return match is not None and _is_abbreviation(match.group(1))
+
+
+def _pop_clause(
+    buf: str, min_chars: int, flush_chars: int
+) -> tuple[str, str] | None:
+    """Cut *buf* at a ``,``, ``;`` or ``:``; ``None`` if there is no good place.
+
+    Takes the last one within the first *flush_chars* characters, else the
+    first one after that.
+    """
+    cut: int | None = None
+    for match in _CLAUSE_END.finditer(buf):
+        end = match.end()
+        if cut is not None and end > flush_chars:
+            break
+        candidate = buf[:end].strip()
+        if len(candidate) >= min_chars and has_speakable_content(candidate):
+            cut = end
+    if cut is None:
+        return None
+    return buf[:cut].strip(), buf[cut:].lstrip()
+
+
 def pop_complete_sentences(
-    buf: str, min_sentence_chars: int
+    buf: str, min_sentence_chars: int, clause_flush_chars: int = 0
 ) -> tuple[list[str], str]:
     """Extract complete sentences from *buf*; return ``(sentences, remainder)``.
 
@@ -57,6 +120,10 @@ def pop_complete_sentences(
        characters) but Mistral rejects them with HTTP 400.
     3. The token immediately preceding the terminator must not be a known
        abbreviation. False negatives just mean we keep buffering longer.
+
+    With *clause_flush_chars* above 0, a remainder of at least that many
+    characters is also cut at a ``,``, ``;`` or ``:``, so a long sentence does
+    not hold back the audio until its full stop arrives.
 
     Sentences are stripped. The remainder retains content but with leading
     whitespace stripped.
@@ -75,14 +142,18 @@ def pop_complete_sentences(
         if not has_speakable_content(candidate):
             pos = end
             continue
-        last_word_match = _LAST_WORD_BEFORE_TERMINATOR.search(candidate)
-        last_word = last_word_match.group(1).lower() if last_word_match else ""
-        if last_word in _ABBREV:
+        if _ends_in_abbreviation(candidate, at_end=end == len(buf)):
             pos = end
             continue
         sentences.append(candidate)
         buf = buf[end:].lstrip()
         pos = 0
+    while clause_flush_chars > 0 and len(buf) >= clause_flush_chars:
+        clause = _pop_clause(buf, min_sentence_chars, clause_flush_chars)
+        if clause is None:
+            break
+        sentences.append(clause[0])
+        buf = clause[1]
     return sentences, buf
 
 
