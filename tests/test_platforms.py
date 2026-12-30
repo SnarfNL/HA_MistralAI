@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant.components import ai_task, conversation, stt, tts
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import intent, selector
+from homeassistant.helpers import chat_session, intent, selector
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -335,6 +335,42 @@ async def test_conversation_model_requested_web_search(
     assert result.response.speech["plain"]["speech"] == "Het is 21 graden in de woonkamer."
     final_payload = aioclient_mock.mock_calls[-1][2]
     assert "Morgen wordt het 18 graden" in final_payload["messages"][-1]["content"]
+
+    # The web text reaches the model only as tool output, with its call.
+    messages = final_payload["messages"]
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "tool"]
+    assert messages[1]["content"] == "wat voor weer wordt het morgen?"
+    call = messages[2]["tool_calls"][0]
+    assert call["function"]["name"] == "web_search"
+    assert json.loads(call["function"]["arguments"]) == {"query": "weer morgen Amsterdam"}
+    assert messages[3]["tool_call_id"] == call["id"]
+    assert messages[3]["name"] == "web_search"
+
+    # The chat log records the search as an external call with its result.
+    with (
+        chat_session.async_get_chat_session(hass, result.conversation_id) as session,
+        conversation.async_get_chat_log(hass, session) as chat_log,
+    ):
+        content = list(chat_log.content)
+    assert [c.role for c in content] == [
+        "system", "user", "assistant", "tool_result", "assistant",
+    ]
+    (search,) = content[2].tool_calls
+    assert (search.tool_name, search.external) == ("web_search", True)
+    assert content[3].tool_call_id == search.id
+    assert content[3].tool_name == "web_search"
+
+    # A follow-up replays the search as tool output too.
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{BASE}/chat/completions", text=load_fixture("chat_text.sse"))
+    await conversation.async_converse(
+        hass, "en overmorgen?", result.conversation_id, None, "nl", agent_id=AGENT
+    )
+    follow_up = aioclient_mock.mock_calls[-1][2]["messages"]
+    assert [m["role"] for m in follow_up] == [
+        "system", "user", "assistant", "tool", "assistant", "user",
+    ]
+    assert follow_up[3] == messages[3]
 
 
 async def test_tts_stream_returns_wav(

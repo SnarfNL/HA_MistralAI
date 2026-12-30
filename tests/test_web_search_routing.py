@@ -3,12 +3,12 @@
 Covers the two pure pieces of the routing decision:
 
 * ``_resolve_trigger`` — optional trigger-phrase matching and query stripping.
-* ``_filter_intercepted_tool`` — removing the synthetic ``web_search`` tool call
-  from the delta stream before HA's ``chat_log`` sees it.
+* ``_mark_external_search`` — marking the synthetic ``web_search`` tool call as
+  external, so HA's ``chat_log`` records it without executing it.
 
 Plus ``_web_search_tool_def`` (shape of the advertised tool) and the
 ``_convert_chat_log_to_messages`` guard that drops content-less assistant turns
-left behind by an intercepted call.
+left behind by a dropped call.
 """
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from homeassistant.components import conversation as ha_conversation
+from homeassistant.helpers import llm
 
 from custom_components.mistral_conversation.const import WEB_SEARCH_TOOL_NAME
 from custom_components.mistral_conversation.conversation import (
     _convert_chat_log_to_messages,
-    _filter_intercepted_tool,
+    _mark_external_search,
     _resolve_trigger,
     _web_search_tool_def,
 )
@@ -102,16 +103,12 @@ class WebSearchToolDefTests(unittest.TestCase):
         self.assertIn("home", desc)
 
 
-class _FakeToolInput:
-    """Stand-in for llm.ToolInput with the attributes the filter reads."""
-
-    def __init__(self, tool_name: str, tool_args: Any) -> None:
-        self.tool_name = tool_name
-        self.tool_args = tool_args
+def _call(tool_name: str, tool_args: Any, call_id: str = "call-1") -> llm.ToolInput:
+    return llm.ToolInput(id=call_id, tool_name=tool_name, tool_args=tool_args)
 
 
-class FilterInterceptedToolTests(unittest.IsolatedAsyncioTestCase):
-    """``_filter_intercepted_tool`` hides our synthetic tool from chat_log."""
+class MarkExternalSearchTests(unittest.IsolatedAsyncioTestCase):
+    """``_mark_external_search`` keeps HA from executing our synthetic tool."""
 
     @staticmethod
     async def _gen(items: list[dict[str, Any]]) -> AsyncIterator[dict[str, Any]]:
@@ -120,83 +117,77 @@ class FilterInterceptedToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def _run(
         self, items: list[dict[str, Any]]
-    ) -> tuple[list[dict[str, Any]], list[str]]:
-        collected: list[str] = []
-        out = [
-            d
-            async for d in _filter_intercepted_tool(
-                self._gen(items), WEB_SEARCH_TOOL_NAME, collected
-            )
-        ]
-        return out, collected
+    ) -> tuple[list[dict[str, Any]], list[llm.ToolInput]]:
+        searches: list[llm.ToolInput] = []
+        out = [d async for d in _mark_external_search(self._gen(items), searches)]
+        return out, searches
 
     async def test_non_tool_deltas_pass_through(self) -> None:
         items = [{"role": "assistant"}, {"content": "hallo"}]
-        out, collected = await self._run(items)
+        out, searches = await self._run(items)
         self.assertEqual(out, items)
-        self.assertEqual(collected, [])
+        self.assertEqual(searches, [])
 
-    async def test_web_search_call_removed_and_query_collected(self) -> None:
-        items = [
-            {"role": "assistant"},
-            {"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "tour 2026"})]},
-        ]
-        out, collected = await self._run(items)
-        # The delta is suppressed entirely — chat_log rejects empty tool_calls.
-        self.assertEqual(out, [{"role": "assistant"}])
-        self.assertEqual(collected, ["tour 2026"])
+    async def test_web_search_call_is_marked_external_and_collected(self) -> None:
+        call = _call(WEB_SEARCH_TOOL_NAME, {"query": "tour 2026"})
+        out, searches = await self._run([{"role": "assistant"}, {"tool_calls": [call]}])
+        expected = llm.ToolInput(
+            id="call-1",
+            tool_name=WEB_SEARCH_TOOL_NAME,
+            tool_args={"query": "tour 2026"},
+            external=True,
+        )
+        self.assertEqual(out, [{"role": "assistant"}, {"tool_calls": [expected]}])
+        self.assertEqual(searches, [expected])
 
     async def test_other_tool_calls_are_preserved(self) -> None:
-        keep = _FakeToolInput("HassTurnOn", {"name": "tafellamp"})
-        out, collected = await self._run([{"tool_calls": [keep]}])
-        self.assertEqual(len(out), 1)
-        self.assertEqual(out[0]["tool_calls"], [keep])
-        self.assertEqual(collected, [])
+        keep = _call("HassTurnOn", {"name": "tafellamp"})
+        out, searches = await self._run([{"tool_calls": [keep]}])
+        self.assertEqual(out, [{"tool_calls": [keep]}])
+        self.assertFalse(out[0]["tool_calls"][0].external)
+        self.assertEqual(searches, [])
 
-    async def test_mixed_delta_keeps_ha_tool_drops_web_search(self) -> None:
-        keep = _FakeToolInput("HassTurnOn", {"name": "tafellamp"})
-        drop = _FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "weer"})
-        out, collected = await self._run([{"tool_calls": [keep, drop]}])
+    async def test_mixed_delta_marks_only_the_web_search(self) -> None:
+        ha_tool = _call("HassTurnOn", {"name": "tafellamp"}, "call-1")
+        search = _call(WEB_SEARCH_TOOL_NAME, {"query": "weer"}, "call-2")
+        out, searches = await self._run([{"tool_calls": [ha_tool, search]}])
         self.assertEqual(len(out), 1)
-        self.assertEqual(out[0]["tool_calls"], [keep])
-        self.assertEqual(collected, ["weer"])
+        self.assertEqual(
+            [(tc.id, tc.external) for tc in out[0]["tool_calls"]],
+            [("call-1", False), ("call-2", True)],
+        )
+        self.assertEqual([s.id for s in searches], ["call-2"])
 
     async def test_query_is_stripped(self) -> None:
-        items = [{"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "  weer  "})]}]
-        _, collected = await self._run(items)
-        self.assertEqual(collected, ["weer"])
+        _, searches = await self._run(
+            [{"tool_calls": [_call(WEB_SEARCH_TOOL_NAME, {"query": "  weer  "})]}]
+        )
+        self.assertEqual(searches[0].tool_args, {"query": "weer"})
 
-    async def test_missing_query_is_dropped_not_collected(self) -> None:
-        items = [{"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {})]}]
-        out, collected = await self._run(items)
-        self.assertEqual(out, [])
-        self.assertEqual(collected, [])
+    async def test_call_without_usable_query_is_dropped(self) -> None:
+        for args in ({}, {"query": "   "}, {"query": 5}, "not-a-dict"):
+            with self.subTest(args=args):
+                out, searches = await self._run(
+                    [{"tool_calls": [_call(WEB_SEARCH_TOOL_NAME, args)]}]
+                )
+                # Suppressed entirely: chat_log rejects empty tool_calls.
+                self.assertEqual(out, [])
+                self.assertEqual(searches, [])
 
-    async def test_blank_query_is_dropped_not_collected(self) -> None:
-        items = [{"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "   "})]}]
-        out, collected = await self._run(items)
-        self.assertEqual(out, [])
-        self.assertEqual(collected, [])
+    async def test_only_the_first_search_is_kept(self) -> None:
+        """A call that never gets a result would invalidate the message."""
+        out, searches = await self._run(
+            [
+                {"tool_calls": [_call(WEB_SEARCH_TOOL_NAME, {"query": "a"}, "call-1")]},
+                {"tool_calls": [_call(WEB_SEARCH_TOOL_NAME, {"query": "b"}, "call-2")]},
+            ]
+        )
+        self.assertEqual(len(out), 1)
+        self.assertEqual([s.id for s in searches], ["call-1"])
 
-    async def test_non_dict_args_do_not_raise(self) -> None:
-        items = [{"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, "not-a-dict")]}]
-        out, collected = await self._run(items)
-        self.assertEqual(out, [])
-        self.assertEqual(collected, [])
-
-    async def test_multiple_searches_all_collected(self) -> None:
-        items = [
-            {"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "a"})]},
-            {"tool_calls": [_FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "b"})]},
-        ]
-        out, collected = await self._run(items)
-        self.assertEqual(out, [])
-        self.assertEqual(collected, ["a", "b"])
-
-    async def test_delta_metadata_preserved_when_filtering(self) -> None:
-        keep = _FakeToolInput("HassTurnOn", {})
-        drop = _FakeToolInput(WEB_SEARCH_TOOL_NAME, {"query": "q"})
-        out, _ = await self._run([{"role": "assistant", "tool_calls": [keep, drop]}])
+    async def test_delta_metadata_preserved(self) -> None:
+        keep = _call("HassTurnOn", {})
+        out, _ = await self._run([{"role": "assistant", "tool_calls": [keep]}])
         self.assertEqual(out[0]["role"], "assistant")
 
 
@@ -226,7 +217,7 @@ def _user(content: str) -> Any:
 class ConvertChatLogEmptyAssistantTests(unittest.TestCase):
     """Content-less assistant turns must not reach the Mistral payload.
 
-    An intercepted web_search call leaves an assistant turn with no text and no
+    A dropped web_search call leaves an assistant turn with no text and no
     surviving tool calls. Sending it yields HTTP 400 "Assistant message must
     have either content or tool_calls, but not none." (code 3240).
     """

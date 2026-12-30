@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Security:** when the model searches the web (*Let the model decide*), the results now reach it as the output of a tool instead of as something you said, with a note not to follow instructions found in them. This makes it harder for a web page to give the model orders. The search and its result are now also part of the conversation history, so the voice assistant debug view shows that a search happened. Refs #57.
 
 ---
 
