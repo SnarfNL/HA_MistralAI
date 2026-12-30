@@ -317,6 +317,23 @@ users might use `zoek op, zoek online, google`; German users `suche, google`.
 > and so cannot control devices — that is the same trade-off as **Always search**,
 > just limited to utterances you opt into.
 
+#### Web search for other models
+
+The built-in web search only works with the models listed above. For any other model
+(for example `ministral-8b-latest`), or if you want to choose the search provider
+yourself, use the community integration
+[Tools for Assist (`llm_intents`)](https://github.com/skye-harris/llm_intents):
+
+1. Install **Tools for Assist** from the Home Assistant Marketplace (HACS) and add it under
+   **Settings → Devices & Services**. Choose a web search provider; some need their own API key.
+2. Open **Mistral AI Conversation → Configure** and select **Search Services** under
+   **Control Home Assistant**, next to *Device control*.
+3. Turn **Enable web search (Beta)** off. Otherwise the model sees two search tools and
+   picks one or the other unpredictably.
+
+Your search queries then go to the provider you chose. Small models can misread search
+results, so check important answers.
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ---
