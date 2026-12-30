@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Changed:** streaming text-to-speech no longer pauses after Dutch, German and French abbreviations such as "bijv.", "o.a.", "d.w.z.", "z.B.", "usw." and "p. ex.". A sentence that is still unfinished after 200 characters is spoken up to a comma, semicolon or colon, so a long sentence no longer delays the reply. Closes #58.
 
 ---
 

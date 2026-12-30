@@ -186,6 +186,10 @@ TTS_MAX_INFLIGHT_SENTENCES = 2
 # on stray "OK." or single-word fragments and waiting on TTFB for nothing.
 TTS_MIN_SENTENCE_CHARS = 12
 
+# A sentence that is still unfinished after this many characters is sent up to
+# a comma, semicolon or colon, so the audio does not wait for the full stop.
+TTS_CLAUSE_FLUSH_CHARS = 200
+
 # Standard PCM-WAV header size for Mistral's streaming WAV: RIFF(8) + WAVE(4)
 # + fmt subchunk(24) + data subchunk header(8) = 44 bytes. Verified
 # empirically against api.mistral.ai with response_format=wav, stream=true.

@@ -179,6 +179,141 @@ class SentenceSegmenterTests(unittest.TestCase):
         self.assertEqual(rest, "")
 
 
+class AbbreviationTests(unittest.TestCase):
+    """Dutch, German and French abbreviations do not end a sentence (MA-16)."""
+
+    def _stream(self, text: str) -> tuple[list[str], str]:
+        """Feed *text* one character at a time, like tokens from the model."""
+        sentences: list[str] = []
+        buf = ""
+        for char in text:
+            done, buf = pop_complete_sentences(buf + char, MIN_CHARS)
+            sentences += done
+        return sentences, buf
+
+    def test_abbreviation_does_not_split(self) -> None:
+        for text in (
+            "Je kunt het licht dimmen, bijv. in de woonkamer.",
+            "Er staan nog lampen aan, o.a. in de keuken.",
+            "De wasmachine is klaar, d.w.z. hij kan leeg.",
+            "Ik heb lampen, schakelaars, enz. gevonden in huis.",
+            "Ik heb een vraag m.b.t. de verwarming.",
+            "De temperatuur is hoog (bijv. in de serre) vandaag.",
+            "Du kannst das Licht dimmen, z.B. im Wohnzimmer.",
+            "Du kannst das Licht dimmen, z. B. im Wohnzimmer.",
+            "Lampen, Schalter usw. sind jetzt ausgeschaltet.",
+            "Vous pouvez baisser la lumière, p.ex. dans le salon.",
+            "Vous pouvez baisser la lumière, p. ex. dans le salon.",
+            "Le chauffage est réduit, c.-à-d. à 18 degrés.",
+            "Many lamps are on, e.g. in the kitchen.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    pop_complete_sentences(text, MIN_CHARS), ([text], "")
+                )
+                self.assertEqual(self._stream(text), ([text], ""))
+
+    def test_dutch_sentences_still_split(self) -> None:
+        text = "Het licht in de keuken is aan. De deur is nog open! Zal ik hem sluiten?"
+        expected = [
+            "Het licht in de keuken is aan.",
+            "De deur is nog open!",
+            "Zal ik hem sluiten?",
+        ]
+        self.assertEqual(pop_complete_sentences(text, MIN_CHARS), (expected, ""))
+        self.assertEqual(self._stream(text), (expected, ""))
+
+    def test_short_words_and_units_still_end_a_sentence(self) -> None:
+        for text in ("Ja, dat doe ik nu.", "In de serre is het 21 °C."):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    pop_complete_sentences(text, MIN_CHARS), ([text], "")
+                )
+
+    def test_one_letter_word_ends_a_sentence(self) -> None:
+        for first, second in (
+            ("Een moment, ik zoek dat even op voor u.", "De deur is dicht."),
+            ("Oui, il y en a.", "Je peux les fermer."),
+            ("Wat kan ik doen voor u?", "Ik kan het licht aanzetten."),
+            ("Zal ik kiezen voor plan B?", "Dan zet ik het licht aan."),
+        ):
+            with self.subTest(first=first):
+                text = f"{first} {second}"
+                self.assertEqual(
+                    pop_complete_sentences(text, MIN_CHARS), ([first, second], "")
+                )
+                self.assertEqual(self._stream(text), ([first, second], ""))
+
+    def test_polite_filler_is_spoken_before_a_tool_call(self) -> None:
+        # Nothing follows until the tool call is done, so it must not be held back.
+        text = "Een moment, ik zoek dat even op voor u."
+        self.assertEqual(self._stream(text), ([text], ""))
+
+    def test_abbreviations_starting_with_u_or_a_stay_whole(self) -> None:
+        for text in (
+            "Viele Lampen, u.a. im Wohnzimmer, sind an.",
+            "Viele Lampen, u. a. im Wohnzimmer, sind an.",
+            "Doe de lampen a.u.b. uit in de keuken.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    pop_complete_sentences(text, MIN_CHARS), ([text], "")
+                )
+                self.assertEqual(self._stream(text), ([text], ""))
+
+
+class ClauseFlushTests(unittest.TestCase):
+    """A long unfinished sentence is cut at ``,``, ``;`` or ``:`` (MA-16)."""
+
+    LIMIT = 200
+
+    def _pop(self, text: str) -> tuple[list[str], str]:
+        return pop_complete_sentences(text, MIN_CHARS, self.LIMIT)
+
+    def test_short_text_waits_for_the_full_stop(self) -> None:
+        text = "In de woonkamer is het warm, in de keuken is het koud"
+        self.assertEqual(self._pop(text), ([], text))
+
+    def test_long_text_is_cut_at_the_last_mark_before_the_limit(self) -> None:
+        for mark in ",;:":
+            with self.subTest(mark=mark):
+                first = "Het licht is aan, " + "a" * 100 + mark
+                rest = "b" * 100
+                self.assertEqual(self._pop(f"{first} {rest}"), ([first], rest))
+
+    def test_first_mark_after_the_limit_is_used_otherwise(self) -> None:
+        first = "woord " * 40 + "einde,"
+        self.assertEqual(self._pop(f"{first} en dan, nog iets"), ([first], "en dan, nog iets"))
+
+    def test_text_without_a_mark_keeps_buffering(self) -> None:
+        text = "woord " * 50 + "einde"
+        self.assertEqual(self._pop(text), ([], text))
+
+    def test_numbers_and_times_are_not_cut(self) -> None:
+        text = "woord " * 40 + "om 10:30 is het 21,5 graden"
+        self.assertEqual(self._pop(text), ([], text))
+        # The number is still being streamed: the digit after the mark may follow.
+        text = "woord " * 40 + "het is 21,"
+        self.assertEqual(self._pop(text), ([], text))
+
+    def test_very_long_text_is_cut_more_than_once(self) -> None:
+        part = "a" * 150 + ","
+        self.assertEqual(self._pop(f"{part} {part} {part} b"), ([part, part], f"{part} b"))
+
+    def test_too_short_or_silent_start_is_not_sent_alone(self) -> None:
+        for start in ("Ja,", "🌿✨💫🌹🌷🌸💐🌼🌻🌺🌿✨,"):
+            with self.subTest(start=start):
+                text = f"{start} " + "a" * 200
+                self.assertEqual(self._pop(text), ([], text))
+
+    def test_finished_sentences_come_first(self) -> None:
+        long = "a" * 199 + ","
+        self.assertEqual(
+            self._pop(f"Het licht is aan. {long} en"),
+            (["Het licht is aan.", long], "en"),
+        )
+
+
 class HasSpeakableContentTests(unittest.TestCase):
     """``has_speakable_content`` checks for at least one letter or digit."""
 

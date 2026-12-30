@@ -79,6 +79,7 @@ from .const import (
     DEFAULT_TTS_MODE,
     DEFAULT_TTS_MODEL,
     DEFAULT_TTS_VOICE,
+    TTS_CLAUSE_FLUSH_CHARS,
     TTS_GAIN_DB_MAX,
     TTS_INTER_SENTENCE_SILENCE_BYTES,
     TTS_LANGUAGES,
@@ -520,7 +521,9 @@ class MistralTTSEntity(MistralEntity, TextToSpeechEntity):
                     if not token:
                         continue
                     token_buffer += token
-                    sentences, token_buffer = pop_complete_sentences(token_buffer, TTS_MIN_SENTENCE_CHARS)
+                    sentences, token_buffer = pop_complete_sentences(
+                        token_buffer, TTS_MIN_SENTENCE_CHARS, TTS_CLAUSE_FLUSH_CHARS
+                    )
                     for sentence in sentences:
                         if stop.is_set():
                             return
