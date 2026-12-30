@@ -8,6 +8,9 @@ DOMAIN = "mistral_conversation"
 CONF_MODEL = "model"
 CONF_STT_MODEL = "stt_model"
 CONF_TTS_MODEL = "tts_model"
+# Set to the chosen model when it is not in the account's model list and only a
+# test request showed that it works (free input, see _models.py).
+CONF_UNLISTED_MODEL = "unlisted_model"
 CONF_PROMPT = "prompt"
 CONF_MAX_TOKENS = "max_tokens"
 CONF_TEMPERATURE = "temperature"

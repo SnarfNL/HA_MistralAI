@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MistralConfigEntry) -> b
     region = entry.data.get(CONF_API_REGION, DEFAULT_API_REGION)
     session = async_get_clientsession(hass)
 
-    # No test request here: it would cost a little on every HA start. The
+    # No test request for the key here: it would cost a little on every HA start. The
     # config flow runs it; a missing API access shows up in the log, in the
     # spoken error and in the repair issue.
     error, detail = await MistralClient.validate_key(
@@ -100,8 +100,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MistralConfigEntry) -> b
         hass, async_check_model(hass, entry), "mistral_check_model"
     )
 
-    async def _periodic_model_check(_now: datetime) -> None:
-        await async_check_model(hass, entry)
+    # A task of the entry, so a reload or removal cancels a check that is still
+    # waiting for Mistral; it would report on a model that is no longer used.
+    @callback
+    def _periodic_model_check(_now: datetime) -> None:
+        entry.async_create_background_task(
+            hass, async_check_model(hass, entry), "mistral_check_model"
+        )
 
     entry.async_on_unload(
         async_track_time_interval(hass, _periodic_model_check, MODEL_CHECK_INTERVAL)

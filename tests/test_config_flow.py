@@ -949,3 +949,136 @@ async def test_no_api_access_is_checked_on_the_chosen_region(
     )
     assert result["errors"] == {"base": "no_api_access"}
     assert _urls(aioclient_mock) == [f"{EU}/models", f"{EU}/chat/completions"]
+
+
+# ---------------------------------------------------------------------------
+# Free input for the AI model (MA-32)
+# ---------------------------------------------------------------------------
+
+FINE_TUNE = "ft:ministral-8b-latest:abc123:20261201:home"
+CHAT_URL = f"{BASE}/chat/completions"
+
+
+async def _choose_model(hass: HomeAssistant, entry: MockConfigEntry, model: str):
+    """Submit step 1 with *model*, typed in or chosen."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], {"model": model, "stt_model": "voxtral-small-transcribe-3-0"}
+    )
+
+
+async def test_unlisted_model_is_tested_and_saved(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    aioclient_mock.post(CHAT_URL, json={"choices": []})
+    aioclient_mock.mock_calls.clear()
+    result = await _choose_model(hass, entry, f" {FINE_TUNE} ")
+    assert result["step_id"] == "settings"
+    assert _urls(aioclient_mock) == [f"{BASE}/models", CHAT_URL]
+    payload = aioclient_mock.mock_calls[-1][2]
+    assert payload["model"] == FINE_TUNE
+    assert payload["max_tokens"] == 1
+    assert payload["tools"]
+
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.options["model"] == FINE_TUNE
+    assert entry.options["unlisted_model"] == FINE_TUNE
+
+    # Saving again with the same model needs no new test and keeps the mark.
+    aioclient_mock.mock_calls.clear()
+    result = await _choose_model(hass, entry, FINE_TUNE)
+    assert _urls(aioclient_mock) == [f"{BASE}/models"]
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.options["unlisted_model"] == FINE_TUNE
+
+    # A model from the list removes the mark.
+    result = await _choose_model(hass, entry, "mistral-5-nano")
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert "unlisted_model" not in entry.options
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        ({"status": 400}, "model_unknown"),
+        ({"status": 404}, "model_unknown"),
+        ({"status": 500}, "model_check_failed"),
+        ({"status": 429, "headers": {"Retry-After": "0"}}, "model_check_failed"),
+        ({"exc": TimeoutError}, "model_check_failed"),
+    ],
+)
+async def test_refused_model_shows_an_error_and_can_be_corrected(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    response: dict,
+    error: str,
+) -> None:
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    aioclient_mock.post(CHAT_URL, **response)
+    result = await _choose_model(hass, entry, "no-such-model")
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    assert result["errors"] == {"model": error}
+    # What was filled in is still there.
+    assert _default(result, "model") == "no-such-model"
+    assert _default(result, "stt_model") == "voxtral-small-transcribe-3-0"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"model": "mistral-5-nano"}
+    )
+    assert result["step_id"] == "settings"
+
+
+@pytest.mark.parametrize(
+    ("model", "error"),
+    [("voxtral-mini-tts-3-0", "model_unusable"), ("  ", "model_unknown")],
+)
+async def test_unusable_model_is_refused_without_a_test_request(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    model: str,
+    error: str,
+) -> None:
+    """The account's list already says that this is not a chat model."""
+    _mock_account_models(aioclient_mock)
+    aioclient_mock.mock_calls.clear()
+    result = await _choose_model(hass, setup_integration, model)
+    assert result["errors"] == {"model": error}
+    assert _urls(aioclient_mock) == [f"{BASE}/models"]
+
+
+async def test_listed_model_by_another_alias_needs_no_test_request(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Mistral Medium is deprecated, so not in the dropdown, but still works."""
+    entry = setup_integration
+    _mock_account_models(aioclient_mock)
+    aioclient_mock.mock_calls.clear()
+    result = await _choose_model(hass, entry, "mistral-medium-latest")
+    assert result["step_id"] == "settings"
+    assert _urls(aioclient_mock) == [f"{BASE}/models"]
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert "unlisted_model" not in entry.options
+
+
+async def test_free_input_of_an_unloaded_entry_cannot_be_checked(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    result = await _choose_model(hass, mock_config_entry, FINE_TUNE)
+    assert result["errors"] == {"model": "model_check_failed"}
+    assert aioclient_mock.call_count == 0

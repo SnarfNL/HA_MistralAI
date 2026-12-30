@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Added:** the *AI model* field in the options accepts free input, so a fine-tuned or brand-new Mistral model that is not in the list can be chosen by its ID. The model is checked first: an unknown model, or one that cannot call tools, shows an error instead of being saved. A model that Mistral does not list is checked with one tiny test request (a fraction of a cent), which is repeated once a day and whenever the integration starts or reloads while the model is in use, so it is not mistaken for a retired model. Refs #107.
 
 ---
 

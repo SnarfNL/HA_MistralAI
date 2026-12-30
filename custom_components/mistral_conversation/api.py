@@ -74,6 +74,18 @@ REFUSED_ISSUE_LEARN_MORE = (
 _MAX_LOGGED_FIELD = 200
 # Model for the key check's test request when the default is not on the account.
 _PROBE_FALLBACK_MODEL = "ministral-3b-latest"
+# The tool in the test request for a model that is not in the account's list:
+# without tool use a model cannot control Home Assistant.
+_PROBE_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "noop",
+        "description": "Does nothing.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+}
+# HTTP statuses that mean "not this model" (unknown, no access, no tool use).
+_MODEL_REFUSED_STATUS = frozenset({"400", "403", "404", "422"})
 # Last resort when even the translations cannot be loaded.
 _FALLBACK_MESSAGE = "Something went wrong talking to Mistral."
 
@@ -525,6 +537,37 @@ class MistralClient:
             return []
         return [m for m in models if isinstance(m, dict)]
 
+    async def probe_chat_model(self, model: str) -> str | None:
+        """Check with one minimal request that *model* can chat and call tools.
+
+        For a model that ``GET /v1/models`` does not list (a fine-tune, a
+        brand-new model). Costs a fraction of a cent. Returns None when Mistral
+        accepts it, ``"model_unknown"`` when Mistral refuses the model, and
+        ``"model_check_failed"`` when that could not be found out.
+        """
+        payload = {
+            "model": model,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "hi"}],
+            "tools": [_PROBE_TOOL],
+        }
+        try:
+            async with self.request(
+                "post",
+                "/chat/completions",
+                json=payload,
+                timeout=20,
+                source="model_check",
+                log_context=f"model={model}",
+                log_level=logging.WARNING,
+            ):
+                return None
+        except MistralAPIError as err:
+            status = (err.translation_placeholders or {}).get("status")
+            if status in _MODEL_REFUSED_STATUS:
+                return "model_unknown"
+            return "model_check_failed"
+
     @staticmethod
     async def validate_key(
         session: aiohttp.ClientSession,
@@ -546,7 +589,7 @@ class MistralClient:
         a cent, once per setup, reauth or reconfigure, and is skipped when the
         account lists neither the default model nor ``ministral-3b-latest``.
         Pass ``probe_chat=False`` to skip it (the check at every Home
-        Assistant start does, so a restart costs nothing).
+        Assistant start does, so the key check costs nothing at a restart).
         """
         # Imported here: _models imports this module.
         from ._models import model_available
