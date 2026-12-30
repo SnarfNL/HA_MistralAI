@@ -15,6 +15,7 @@ custom_components/mistral_conversation/
   conversation.py  conversation entity, chat_log conversion, SSE parser, web search
   ai_task.py       AI Task entity (generate_data, image attachments)
   stt.py           Voxtral STT entity
+  _home_names.py   names from the home as context_bias for STT (cached)
   tts.py           TTS entity: batch (mp3) and pipelined streaming (wav)
   _streaming.py    stdlib-only helpers: sentence splitter, TTS SSE parser
   config_flow.py   config flow, reauth, reconfigure, two-step options flow

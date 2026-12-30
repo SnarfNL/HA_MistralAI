@@ -6,6 +6,7 @@ Versions before 2026.05 used `vX.Y.Z` numbering; from 2026.05 on the format is `
 
 
 ### Unreleased
+- **Added:** *Use names from my home for speech recognition* option (off by default). It sends up to 100 names with every voice command (aliases of exposed entities, areas, floors, then exposed entity names), to help Voxtral recognise your own device and room names. How much it helps has not been measured yet. Refs #60.
 
 ---
 
