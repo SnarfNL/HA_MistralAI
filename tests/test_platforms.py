@@ -413,3 +413,37 @@ async def test_refresh_voices_button(
     await hass.services.async_call(
         "button", "press", {"entity_id": button_id}, blocking=True
     )
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [({}, None), ({"reasoning_effort": "default"}, None), ({"reasoning_effort": "low"}, "low")],
+)
+async def test_reasoning_effort_is_sent_by_conversation_and_ai_task(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    options: dict[str, str],
+    expected: str | None,
+) -> None:
+    """Only a chosen effort is sent; the default leaves it to Mistral (#114)."""
+    hass.config_entries.async_update_entry(
+        setup_integration, options={"model": "mistral-5-nano", **options}
+    )
+    await hass.async_block_till_done()
+    aioclient_mock.post(f"{BASE}/chat/completions", text=load_fixture("chat_text.sse"))
+    await conversation.async_converse(
+        hass, "hoe warm is het?", None, None, "nl", agent_id=AGENT
+    )
+    await ai_task.async_generate_data(
+        hass,
+        task_name="test",
+        entity_id=hass.states.async_entity_ids("ai_task")[0],
+        instructions="Hoe warm is het?",
+    )
+    payloads = [
+        call[2] for call in aioclient_mock.mock_calls if "/chat/" in str(call[1])
+    ]
+    assert [p.get("reasoning_effort") for p in payloads] == [expected, expected]
+    if expected is None:
+        assert all("reasoning_effort" not in p for p in payloads)

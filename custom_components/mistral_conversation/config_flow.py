@@ -16,7 +16,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm, selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from ._models import chat_model_choices, stt_model_choices, tts_model_choices
+from ._models import (
+    chat_model_choices,
+    reasoning_choices,
+    stt_model_choices,
+    tts_model_choices,
+)
 from .api import MistralClient, describe_error
 from .const import (
     API_REGIONS,
@@ -24,6 +29,7 @@ from .const import (
     CONF_MAX_TOKENS,
     CONF_MODEL,
     CONF_PROMPT,
+    CONF_REASONING_EFFORT,
     CONF_STT_MODEL,
     CONF_TEMPERATURE,
     CONF_TTS_GAIN_DB,
@@ -45,6 +51,7 @@ from .const import (
     DEFAULT_WEB_SEARCH_MODE,
     DEFAULT_WEB_SEARCH_TRIGGER,
     DOMAIN,
+    REASONING_EFFORT_DEFAULT,
     TTS_GAIN_DB_MAX,
     TTS_MODES,
     WEB_SEARCH_MODES,
@@ -212,14 +219,16 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
     """Options in two steps: the models first, then the settings (MA-30).
 
     Home Assistant cannot show or hide a field while the form is open, so the
-    web search fields are only offered in step 2, and only for a model that
-    supports web search. HA injects self.config_entry as a read-only property.
+    web search and reasoning fields are only offered in step 2, and only for a
+    model that supports them. HA injects self.config_entry as a read-only
+    property.
     """
 
     def __init__(self) -> None:
         self._model: str = DEFAULT_MODEL
         self._stt_model: str = DEFAULT_STT_MODEL
         self._tts_model: str = DEFAULT_TTS_MODEL
+        self._models: list[dict[str, Any]] | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -239,7 +248,7 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
         model = opts.get(CONF_MODEL, DEFAULT_MODEL)
         stt_model = opts.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
         tts_model = opts.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
-        models = await self._async_account_models()
+        models = self._models = await self._async_account_models()
 
         def dropdown(
             options: list[str], translation_key: str
@@ -291,7 +300,7 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Step 2: everything else; web search only for a supporting model."""
+        """Step 2: the rest; web search and reasoning only for a supporting model."""
         opts = self.config_entry.options
         region = self.config_entry.data.get(CONF_API_REGION)
         capable = supports_web_search(self._model, region)
@@ -367,6 +376,26 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
                 )
             ),
         }
+
+        choices = reasoning_choices(self._model, self._models, opts)
+        if choices:
+            # ── Reasoning effort ──────────────────────────────────
+            # The values differ per model. A saved value the chosen model does
+            # not accept falls back to Mistral's default; for a model without
+            # this field, nothing is saved.
+            saved = opts.get(CONF_REASONING_EFFORT)
+            schema[
+                vol.Optional(
+                    CONF_REASONING_EFFORT,
+                    default=saved if saved in choices else REASONING_EFFORT_DEFAULT,
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=choices,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                    translation_key="reasoning_effort",
+                )
+            )
 
         if capable:
             # Switching from a model without web search to one with it turns

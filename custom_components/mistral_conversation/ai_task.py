@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 from . import MistralConfigEntry
+from ._models import reasoning_params
 from .api import mistral_error, translate_stream
 from .const import (
     CONF_MAX_TOKENS,
@@ -248,6 +249,7 @@ class MistralAITaskEntity(MistralEntity, AITaskEntity):
             "max_tokens": max_tokens,
             "temperature": temperature,
             "stream": True,
+            **reasoning_params(opts, self._runtime.models),
         })
         response_format = self._build_response_format(task)
         if response_format:

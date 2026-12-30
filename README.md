@@ -221,6 +221,7 @@ Click the integration → **Configure** to change settings.
 | **System prompt** | See below | Jinja2 template with AI instructions |
 | **Temperature** | `0.7` | Creativity: 0.0 = deterministic, 1.0 = creative |
 | **Max tokens** | `1024` | Maximum response length |
+| **Reasoning effort** | `Mistral's default` | How long the model thinks before it answers — see [Reasoning effort](#reasoning-effort) |
 | **Control HA** | On | Allow the AI to control exposed devices |
 | **Web search** | Off | Allow the AI to search the web (Beta) |
 | **Web search routing** | `Let the model decide` | How web search is triggered — see below |
@@ -247,6 +248,20 @@ Verified against Mistral's model lineup, December 2026. Most entries use Mistral
 > **Deprecated:** `mistral-medium-latest` (Mistral Medium 3.5) is deprecated by Mistral since 31 October 2026 and is retired on 30 April 2027; Mistral recommends Mistral Large 4 instead. It is no longer offered for new choices, but a setup that uses it keeps it (with web search) until then. When Mistral retires it, a repair notification offers a switch.
 >
 > **Removed:** `open-mistral-nemo` (Mistral Nemo 12B) has been deprecated and retired by Mistral and no longer works — switch to `ministral-8b-latest` or `ministral-3b-latest` if your config still uses it.
+
+### Reasoning effort
+
+Some models think before they answer. This setting tells them how much: a lower effort can give faster replies, a higher one can give more thorough answers and use more tokens. It is only shown for a model that accepts it, and the choices depend on the model:
+
+| Model | Choices | Mistral's default |
+|---|---|---|
+| `mistral-5-nano`, `mistral-5-flash` | Low, High, Maximum | High |
+| `mistral-large-latest` | Low, Medium, High | High |
+| `mistral-small-latest`, `mistral-medium-latest` | None, High | not documented |
+
+For other models, the choices come from your Mistral account. The setting applies to the conversation agent and to AI Task, not to the web search itself. If you switch to a model that does not accept your choice, it goes back to *Mistral's default*.
+
+> **Tip:** for voice control with Mistral 5 Nano, choose **Low** and set the temperature to `1`. Mistral recommends both: low effort when speed matters, and temperature 1 for this model. For short questions the difference in speed can be too small to notice.
 
 ### System prompt
 

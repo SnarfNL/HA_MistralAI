@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -18,8 +18,11 @@ from .api import describe_error
 from .const import (
     CHAT_MODELS,
     CONF_MODEL,
+    CONF_REASONING_EFFORT,
     DEFAULT_MODEL,
     DOMAIN,
+    REASONING_EFFORT_DEFAULT,
+    REASONING_EFFORTS,
     STT_MODELS,
     TTS_MODELS,
 )
@@ -192,6 +195,71 @@ def stt_model_choices(models: list[dict[str, Any]] | None, current: str) -> list
 def tts_model_choices(models: list[dict[str, Any]] | None, current: str) -> list[str]:
     """Speech models for the *Text-to-speech model* dropdown."""
     return _choices(models, is_tts_model, TTS_MODELS, current)
+
+
+# ---------------------------------------------------------------------------
+# Reasoning effort
+# ---------------------------------------------------------------------------
+
+
+def _account_efforts(
+    model: str, models: list[dict[str, Any]] | None
+) -> list[str] | None:
+    """What GET /v1/models says about *model*; None when it does not tell.
+
+    An empty list means that the model takes no ``reasoning_effort``.
+    """
+    for card in models or []:
+        efforts = card.get("reasoning_efforts")
+        if model in _names(card) and isinstance(efforts, list):
+            return [effort for effort in efforts if isinstance(effort, str) and effort]
+    return None
+
+
+def reasoning_efforts(model: str, models: list[dict[str, Any]] | None) -> list[str]:
+    """The ``reasoning_effort`` values *model* accepts, as far as we know.
+
+    The account's list decides; without an answer there, the built-in list.
+    """
+    efforts = _account_efforts(model, models)
+    return list(REASONING_EFFORTS.get(model, [])) if efforts is None else efforts
+
+
+def reasoning_choices(
+    model: str, models: list[dict[str, Any]] | None, options: Mapping[str, Any]
+) -> list[str]:
+    """The *Reasoning effort* dropdown; empty when *model* takes no such setting.
+
+    When the account's list does not tell (Mistral is unreachable, for example),
+    the saved value of an unchanged model stays, so saving another setting does
+    not lose it.
+    """
+    efforts = reasoning_efforts(model, models)
+    saved = options.get(CONF_REASONING_EFFORT, REASONING_EFFORT_DEFAULT)
+    if (
+        saved not in (REASONING_EFFORT_DEFAULT, *efforts)
+        and model == options.get(CONF_MODEL, DEFAULT_MODEL)
+        and _account_efforts(model, models) is None
+    ):
+        efforts.append(saved)
+    return [REASONING_EFFORT_DEFAULT, *efforts] if efforts else []
+
+
+def reasoning_params(
+    options: Mapping[str, Any], models: list[dict[str, Any]] | None
+) -> dict[str, str]:
+    """The reasoning part of a chat request; empty for Mistral's own default.
+
+    A ``-latest`` name can move to a model with other values. A saved value that
+    the account's list no longer has is left out, so requests keep working.
+    """
+    effort = options.get(CONF_REASONING_EFFORT, REASONING_EFFORT_DEFAULT)
+    accepted = _account_efforts(options.get(CONF_MODEL, DEFAULT_MODEL), models)
+    if effort == REASONING_EFFORT_DEFAULT or (
+        accepted is not None and effort not in accepted
+    ):
+        return {}
+    return {"reasoning_effort": effort}
 
 
 def async_clear_stale_issue(hass: HomeAssistant, entry: MistralConfigEntry) -> None:

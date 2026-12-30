@@ -3,10 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from custom_components.mistral_conversation._models import (
     chat_model_choices,
     is_stt_model,
     is_tts_model,
+    reasoning_choices,
+    reasoning_efforts,
+    reasoning_params,
     stt_model_choices,
     tts_model_choices,
 )
@@ -139,3 +144,74 @@ def test_tts_models_must_speak_mp3_and_wav() -> None:
         _card("e", capabilities=caps, audio_speech_capabilities={"modes": ["realtime"]})
     )
     assert not is_tts_model(_card("f", capabilities={"audio_transcription": True}))
+
+
+# ---------------------------------------------------------------------------
+# Reasoning effort (#114)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["mistral-6-0-nano", "mistral-6-nano"])
+def test_reasoning_efforts_come_from_the_account_for_id_and_alias(name: str) -> None:
+    models = [
+        _card("other", reasoning_efforts=["max"]),
+        _card("mistral-6-0-nano", "mistral-6-nano", reasoning_efforts=["low", "xhigh"]),
+    ]
+    assert reasoning_efforts(name, models) == ["low", "xhigh"]
+
+
+def test_reasoning_efforts_of_the_account_win_over_the_built_in_list() -> None:
+    models = [_card("mistral-5-nano", reasoning_efforts=["low", "medium"])]
+    assert reasoning_efforts("mistral-5-nano", models) == ["low", "medium"]
+    # Empty: the model takes no such setting.
+    models = [_card("mistral-5-nano", reasoning_efforts=[])]
+    assert reasoning_efforts("mistral-5-nano", models) == []
+
+
+@pytest.mark.parametrize(
+    "models",
+    [
+        None,
+        [],
+        [_card("mistral-5-nano")],
+        [_card("mistral-5-nano", reasoning_efforts=None)],
+        [_card("ministral-8b-latest", reasoning_efforts=["max"])],
+    ],
+)
+def test_reasoning_efforts_fall_back_to_the_built_in_list(models: Any) -> None:
+    assert reasoning_efforts("mistral-5-nano", models) == ["low", "high", "max"]
+    assert reasoning_efforts("some-fine-tune", models) == []
+
+
+def test_reasoning_efforts_skip_odd_values() -> None:
+    models = [_card("m", reasoning_efforts=["low", None, 3, "", "high"])]
+    assert reasoning_efforts("m", models) == ["low", "high"]
+
+
+@pytest.mark.parametrize("models", [None, [_card("m", reasoning_efforts=["low"])]])
+def test_reasoning_params_send_only_a_chosen_effort(models: Any) -> None:
+    assert reasoning_params({"model": "m"}, models) == {}
+    assert reasoning_params({"model": "m", "reasoning_effort": "default"}, models) == {}
+    assert reasoning_params({"model": "m", "reasoning_effort": "low"}, models) == {
+        "reasoning_effort": "low"
+    }
+
+
+def test_reasoning_params_leave_out_a_value_the_model_no_longer_accepts() -> None:
+    """A -latest name moved to a model with other values."""
+    options = {"model": "mistral-large-latest", "reasoning_effort": "medium"}
+    old = [_card("mistral-large-4-0", "mistral-large-latest")]
+    assert reasoning_params(options, old) == {"reasoning_effort": "medium"}
+    new = [
+        _card("large-5", "mistral-large-latest", reasoning_efforts=["low", "high", "max"])
+    ]
+    assert reasoning_params(options, new) == {}
+
+
+def test_reasoning_choices_keep_the_saved_value_while_the_list_is_unknown() -> None:
+    options = {"model": "glm-5-4", "reasoning_effort": "low"}
+    assert reasoning_choices("glm-5-4", None, options) == ["default", "low"]
+    # Another model, or an account that says otherwise: not kept.
+    assert reasoning_choices("other", None, options) == []
+    known = [_card("glm-5-4", reasoning_efforts=[])]
+    assert reasoning_choices("glm-5-4", known, options) == []

@@ -22,6 +22,7 @@ from homeassistant.helpers import intent, llm
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MistralConfigEntry
+from ._models import reasoning_params
 from ._web_search import build_conversation_payload
 from .api import (
     async_spoken_error,
@@ -761,6 +762,7 @@ class MistralConversationEntity(MistralEntity, ConversationEntity):
                 "max_tokens": max_tokens,
                 "temperature": temperature,
                 "stream": True,
+                **reasoning_params(opts, self._runtime.models),
             }
             if tools:
                 raw_payload["tools"] = tools
