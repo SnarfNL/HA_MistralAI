@@ -949,3 +949,23 @@ async def test_no_api_access_is_checked_on_the_chosen_region(
     )
     assert result["errors"] == {"base": "no_api_access"}
     assert _urls(aioclient_mock) == [f"{EU}/models", f"{EU}/chat/completions"]
+
+
+# ---------------------------------------------------------------------------
+# STT names from the home (MA-18)
+# ---------------------------------------------------------------------------
+
+
+async def test_stt_home_names_is_off_by_default_and_saved(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    result = await _options(hass, entry, "ministral-8b-latest")
+    assert _default(result, "stt_home_names") is False
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"stt_home_names": True}
+    )
+    await hass.async_block_till_done()
+    assert entry.options["stt_home_names"] is True
+    result = await _options(hass, entry, "ministral-8b-latest")
+    assert _default(result, "stt_home_names") is True

@@ -23,9 +23,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MistralConfigEntry
+from ._home_names import HomeNames
 from .api import describe_error, read_json
 from .const import (
+    CONF_STT_HOME_NAMES,
     CONF_STT_MODEL,
+    DEFAULT_STT_HOME_NAMES,
     DEFAULT_STT_MODEL,
 )
 from .entity import STT_DEVICE, MistralEntity
@@ -81,6 +84,16 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
 
     def __init__(self, entry: MistralConfigEntry) -> None:
         super().__init__(entry, "stt")
+        # Only set when the option is on; changing it reloads the entry.
+        self._home_names: HomeNames | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Keep the names from the home up to date, if the option is on."""
+        await super().async_added_to_hass()
+        if self._entry.options.get(CONF_STT_HOME_NAMES, DEFAULT_STT_HOME_NAMES):
+            self._home_names = HomeNames(self.hass)
+            for unsubscribe in self._home_names.async_listen():
+                self.async_on_remove(unsubscribe)
 
     def _device_model(self) -> str:
         return self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
@@ -132,15 +145,18 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
         # Language is set in the Voice Assistants dialog; empty = auto-detect
         lang_code = (metadata.language or "").strip()
         model = self._entry.options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+        names = self._home_names.async_get() if self._home_names else []
 
         _LOGGER.debug(
-            "STT: %d bytes PCM — rate=%s channels=%s bits=%s lang=%s model=%s",
+            "STT: %d bytes PCM — rate=%s channels=%s bits=%s lang=%s model=%s"
+            " names=%d",
             len(pcm_data),
             metadata.sample_rate,
             metadata.channel,
             metadata.bit_rate,
             lang_code or "auto",
             model,
+            len(names),
         )
 
         # HA always delivers raw PCM frames — always wrap in a proper WAV container
@@ -163,6 +179,9 @@ class MistralSTTEntity(MistralEntity, SpeechToTextEntity):
             form.add_field("model", model)
             if lang_code:
                 form.add_field("language", lang_code)
+            for name in names:
+                # Mistral wants the field repeated, once per name.
+                form.add_field("context_bias", name)
             return form
 
         try:

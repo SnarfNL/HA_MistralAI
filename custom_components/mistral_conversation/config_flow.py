@@ -24,6 +24,7 @@ from .const import (
     CONF_MAX_TOKENS,
     CONF_MODEL,
     CONF_PROMPT,
+    CONF_STT_HOME_NAMES,
     CONF_STT_MODEL,
     CONF_TEMPERATURE,
     CONF_TTS_GAIN_DB,
@@ -36,6 +37,7 @@ from .const import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
     DEFAULT_PROMPT,
+    DEFAULT_STT_HOME_NAMES,
     DEFAULT_STT_MODEL,
     DEFAULT_TEMPERATURE,
     DEFAULT_TTS_GAIN_DB,
@@ -413,6 +415,14 @@ class MistralOptionsFlow(config_entries.OptionsFlow):
                     ): selector.TextSelector(),
                 }
             )
+
+        # ── STT: names from the home ──────────────────────────
+        schema[
+            vol.Optional(
+                CONF_STT_HOME_NAMES,
+                default=opts.get(CONF_STT_HOME_NAMES, DEFAULT_STT_HOME_NAMES),
+            )
+        ] = selector.BooleanSelector()
 
         # ── TTS mode (stream vs batch) ────────────────────────
         # 'stream' uses Mistral's SSE WAV endpoint with sentence

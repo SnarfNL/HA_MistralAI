@@ -225,6 +225,7 @@ Click the integration → **Configure** to change settings.
 | **Web search** | Off | Allow the AI to search the web (Beta) |
 | **Web search routing** | `Let the model decide` | How web search is triggered — see below |
 | **Web search trigger phrases** | *(empty)* | Optional phrases that force a web search — see below |
+| **Use names from my home for speech recognition** | Off | Helps Voxtral recognise your own device and room names — see [Names from your home](#names-from-your-home) |
 | **TTS mode** | `Streaming` | `Streaming` (SSE WAV with sentence-level pipelining) or `Batch` (single MP3 request) |
 ### Available models
 
@@ -409,6 +410,19 @@ offered.
 
 The **Mistral AI STT** device shows the model in use. If speech recognition fails
 after switching, check the log (it names the model) and switch back to Mini.
+
+### Names from your home
+
+If your own device or room names are often misheard ("Hue Go", "conservatory"), turn on
+**Use names from my home for speech recognition** in the second options step. With
+every voice command the integration then sends up to 100 names to Mistral as a hint
+(`context_bias`): first the aliases of exposed entities, your areas and your floors,
+then the names of the entities you exposed to Assist. The list is updated when
+you add, rename or expose entities, areas or floors in Home Assistant; after changing
+names in YAML, reload the integration.
+
+The option is off by default: those names are sent to Mistral, and how much it helps has
+not been measured yet. Turn it off again if recognition gets worse.
 
 ### Setting STT language
 

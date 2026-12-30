@@ -7,6 +7,7 @@ DOMAIN = "mistral_conversation"
 # ---------------------------------------------------------------------------
 CONF_MODEL = "model"
 CONF_STT_MODEL = "stt_model"
+CONF_STT_HOME_NAMES = "stt_home_names"
 CONF_TTS_MODEL = "tts_model"
 CONF_PROMPT = "prompt"
 CONF_MAX_TOKENS = "max_tokens"
@@ -159,6 +160,11 @@ STT_MODELS = [
     "voxtral-mini-transcribe-3-1",  # Newer Mini: 54 languages, same price
     "voxtral-small-transcribe-3-1",  # Newer Small: most accurate, 54 languages
 ]
+
+# Send names from the home along as context_bias (MA-18). Off by default: it
+# sends those names to Mistral, and the gain has not been measured yet.
+DEFAULT_STT_HOME_NAMES = False
+STT_MAX_HOME_NAMES = 100
 
 # ---------------------------------------------------------------------------
 # TTS
