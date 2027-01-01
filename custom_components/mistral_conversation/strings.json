@@ -55,7 +55,7 @@
           "tts_model": "Text-to-speech model"
         },
         "data_description": {
-          "model": "Which Mistral model to use. Ministral-8b is recommended for home automation commands: fast, cost-effective and great at instruction-following. Ministral-14b is new (Dec 2025) and the strongest of the small edge models. Note: on a free/Experiment-tier API key, the pricier models (Medium, Large) are the ones most likely to be rate-limited or rejected — see the note next to each model below. The list shows the chat models of your Mistral account that can control Home Assistant (tool use); models without a description are shown by their Mistral ID. Mistral 5 Nano and Flash are new (Dec 2026) and still a preview at Mistral.",
+          "model": "Which Mistral model to use. Ministral-8b is recommended for home automation commands: fast, cost-effective and great at instruction-following. Ministral-14b (Dec 2025) is the strongest of the small edge models. Note: on a free/Experiment-tier API key, the pricier models (Medium, Large) are the ones most likely to be rate-limited or rejected — see the note next to each model below. The list shows the chat models of your Mistral account that can control Home Assistant (tool use); models without a description are shown by their Mistral ID. Mistral 5 Nano and Flash are new (Dec 2026) and still a preview at Mistral.",
           "stt_model": "Which Voxtral model turns speech into text when Mistral AI STT is used in a voice assistant. Voxtral Mini Transcribe 3 is fast and cheap. Voxtral Small Transcribe 3 is more accurate and costs a little more. Voxtral 3.1 (December 2026) is the newer generation, with 54 languages. Mistral still calls all Voxtral 3 models a preview.",
           "tts_model": "Which Voxtral model speaks the replies. Voxtral Mini TTS 3 is the default. Voxtral Mini TTS 3.1 (December 2026, preview) speaks 39 languages and has 7 more preset voices. If a voice stops working after switching, choose another voice or switch back. The Mistral AI TTS device shows the model in use."
         }
@@ -104,7 +104,7 @@
       "options": {
         "ministral-3b-latest": "Ministral 3B — fastest & cheapest, simple commands (free-tier friendly)",
         "ministral-8b-latest": "Ministral 8B — recommended for HA (free-tier friendly)",
-        "ministral-14b-latest": "Ministral 14B — new, strongest small model (free-tier friendly)",
+        "ministral-14b-latest": "Ministral 14B — strongest small model (free-tier friendly)",
         "mistral-5-nano": "Mistral 5 Nano — fast & cheap MoE (6.7B active), 1M context, web search capable",
         "mistral-small-latest": "Mistral Small — balanced speed & quality (free-tier friendly)",
         "mistral-5-flash": "Mistral 5 Flash — frontier reasoning MoE (24B active), agentic, web search capable",
