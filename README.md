@@ -236,7 +236,7 @@ Verified against Mistral's model lineup, December 2026. Most entries use Mistral
 |---|---|---|---|
 | `ministral-8b-latest` ⭐ | ★★★★★ | $ | Home automation commands — fast, accurate, cheap |
 | `ministral-3b-latest` | ★★★★★ | $ | Ultra-simple commands, lowest latency |
-| `ministral-14b-latest` 🆕 | ★★★★ | $ | New (Dec 2025). Strongest of the small edge models |
+| `ministral-14b-latest` | ★★★★ | $ | Strongest of the small edge models (Ministral 3, Dec 2025) |
 | `mistral-5-nano` 🆕 | ★★★★★ | $ | New (Dec 2026). Mistral 5 Nano — 95B/6.7B-active MoE, fast and cheap, 1M context |
 | `mistral-small-latest` | ★★★★ | $$ | Balanced: quality and speed |
 | `mistral-5-flash` 🆕 | ★★★★ | $$ | New (Dec 2026). Mistral 5 Flash — 422B/24B-active MoE, frontier reasoning, agentic |

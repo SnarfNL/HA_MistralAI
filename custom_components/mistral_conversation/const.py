@@ -95,7 +95,7 @@ DEFAULT_PROMPT = (
 #     Mistral's model lifecycle table and has been removed from this list.
 #     Existing configs still set to it should switch to ministral-8b-latest
 #     or ministral-3b-latest.
-#   - "ministral-14b-latest" (Ministral 3 14B, released December 2025) is new:
+#   - "ministral-14b-latest" (Ministral 3 14B, released December 2025):
 #     the largest model in the Ministral 3 edge family, comparable in quality
 #     to the old Mistral Small 3.2 but still cheap and fast.
 #   - Free/"Experiment" tier API keys get rate-limited trial access to all
@@ -115,7 +115,7 @@ DEFAULT_PROMPT = (
 CHAT_MODELS = [
     "ministral-8b-latest",  # Best for HA: fast, great instruction following, low cost
     "ministral-3b-latest",  # Ultra-fast, lightweight, simple commands
-    "ministral-14b-latest",  # New (Ministral 3, Dec 2025): strongest small/edge model
+    "ministral-14b-latest",  # Ministral 3 (Dec 2025): strongest small/edge model
     "mistral-5-nano",  # Mistral 5 Nano (Dec 2026): fast & cheap MoE, 1M context
     "mistral-small-latest",  # Balanced: speed + quality (Mistral Small 4)
     "mistral-5-flash",  # Mistral 5 Flash (Dec 2026): frontier reasoning, agentic
